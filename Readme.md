@@ -23,6 +23,9 @@ what a direct connection to that printer would show.
 
 ## A ui-plugin
 
+The full guide is [doc/ui-plugins.md](doc/ui-plugins.md), every `api` call is in
+[doc/api.md](doc/api.md), and a whole UI plugin to copy is in [template/](template/README.md).
+
 A ui-plugin is one `.mjs` file whose default export is:
 
 ```js
@@ -102,7 +105,8 @@ Settings rules: `type` is `boolean`, `string` or `number`; `default` has that ty
 a letter and holds only letters, digits, `_` and `-`; each key is used once.
 
 The UI plugins section of each UI's settings turns ui-plugins on and off, picks one per capability
-and edits their settings. Changes apply after a page reload.
+and edits their settings. On, off and the picks apply after a page reload; a setting value applies
+at once.
 
 ## Build
 

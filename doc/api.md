@@ -1,0 +1,129 @@
+# The api
+
+`onMount(api)` gets one `api`. It is the same in Fluidd and in Mainsail, and it cannot be changed.
+How a UI plugin is written and loaded is in [ui-plugins.md](ui-plugins.md).
+
+| Name                                            | What it does                                                         |
+| ----------------------------------------------- | -------------------------------------------------------------------- |
+| `vue`                                           | The UI's own Vue 2, to build components with                         |
+| `addTile({ name, title, component })`           | Adds a dashboard tile in the UI's own frame                          |
+| `patchTile(sharedName, patch)`                  | Changes one of the UI's own tiles                                    |
+| `printer`                                       | The printer state the UI already keeps                               |
+| `moonrakerUrl`                                  | The address the UI reaches the printer's Moonraker at                |
+| `moonrakerFetch(path, request)`                 | `fetch` of a Moonraker path, with the UI's own login                 |
+| `gcode(script)`                                 | Sends G-code to the printer                                          |
+| `notify(message)`                               | Shows a notice to the user                                           |
+| `settings.get(key)`, `settings.set(key, value)` | Reads and saves this UI plugin's settings                            |
+
+## vue
+
+The Vue the UI itself runs, Vue 2. Use it for `vue.observable` state and to
+build components. A component may be an object or a function, as Vue 2 takes it.
+
+## addTile({ name, title, component })
+
+Adds a tile to the dashboard. The UI draws it in its own frame, with `title` on top and `component`
+inside.
+
+- `name`: lower-case words joined by dashes. A tile name can be added only once on the page.
+- `title`: text.
+- `component`: a Vue 2 component.
+
+| UI       | The frame                                 | Where a new tile goes                                    |
+| -------- | ----------------------------------------- | -------------------------------------------------------- |
+| Fluidd   | A card the user can drag                  | At the end of the first column. The user can move it     |
+| Mainsail | A panel the user can collapse             | Offered as a panel the user can place on the dashboard   |
+
+Where the user puts a tile is saved with the UI's own dashboard layout. When the UI plugin is gone,
+its tile is hidden, and comes back at the same place when the UI plugin is back.
+
+It throws:
+
+- `addTile needs a name of lower-case words joined by dashes.`
+- `addTile "<name>" needs a title.`
+- `addTile "<name>" needs a component.`
+- `The tile "<name>" is already added by the UI plugin <id>.`
+
+## patchTile(sharedName, patch)
+
+Changes one of the UI's own tiles. `patch` gets the UI's component for that tile and returns the new
+one, for example one that wraps it.
+
+`sharedName` is one of these names. Each one means the same tile in both UIs:
+
+| Shared name   | Fluidd                | Mainsail                 |
+| ------------- | --------------------- | ------------------------ |
+| `status`      | `printer-status-card` | `status-panel`           |
+| `toolhead`    | `toolhead-card`       | `toolhead-control-panel` |
+| `extruder`    | `toolhead-card`       | `extruder-control-panel` |
+| `macros`      | `macros-card`         | `macros-panel`           |
+| `temperature` | `temperature-card`    | `temperature-panel`      |
+| `camera`      | `camera-card`         | `webcam-panel`           |
+| `console`     | `console-card`        | `miniconsole-panel`      |
+| `spoolman`    | `spoolman-card`       | `spoolman-panel`         |
+| `mmu`         | `mmu-card`            | `mmu-panel`              |
+| `afc`         | `afc-card`            | `afc-panel`              |
+
+- In Fluidd, `extruder` is the Toolhead card, which holds the extruder controls there.
+- In Mainsail, `macros` is the macros panel of the simple macro mode. The expert mode's macro group
+  panels are not patched.
+
+`patch` runs while the dashboard draws. When it throws, or returns no component, the UI plugin
+fails, and the tile goes back to the UI's own. The error for no component is
+`The patch for <the UI's tile name> returned no component.`
+
+It throws:
+
+- `patchTile "<name>" needs a patch function.`
+- `Unknown shared tile "<name>". Known tiles: status, toolhead, ...`
+
+## printer
+
+The printer state the UI already keeps. It is read each time, so it is always the current one.
+
+## moonrakerUrl
+
+The address the UI reaches the printer's Moonraker at, with no `/` at the end. It follows the UI
+through a proxy and on any port. It is `null` once the UI plugin has stopped.
+
+## moonrakerFetch(path, request)
+
+`fetch` of `${moonrakerUrl}/${path}`, such as `moonrakerFetch('server/info')`. `request` is the
+`fetch` options, and is optional.
+
+When the UI is logged in to Moonraker, every request gets a new one-use login token, so it works on
+a printer with Moonraker logins on. It returns the `fetch` answer as it is: check `response.ok`
+yourself.
+
+## gcode(script)
+
+Sends G-code through the UI's own connection, such as `gcode('G28')`. It returns a promise.
+
+## notify(message)
+
+Shows a notice to the user, as `<title>: <message>`.
+
+## settings.get(key) and settings.set(key, value)
+
+`settings.get(key)` returns the saved value, or the `default` of that key in `settings`.
+
+`settings.set(key, value)` saves the value in the printer's Moonraker database, and returns a
+promise. It does not check that the key is in `settings`, nor the value's type. Only the keys in
+`settings` show in Settings > UI plugins. It rejects with
+`"<key>" is not a valid setting name.` when the key does not start with a letter or holds other
+characters than letters, digits, `_` and `-`.
+
+## After a stop
+
+A UI plugin stops when it fails, or when the user switches to another printer. Its timers and
+handlers may still call the `api`. Then nothing reaches the printer in front of the user:
+
+| Call                                      | After a stop                                   |
+| ----------------------------------------- | ---------------------------------------------- |
+| `addTile`, `patchTile`                    | Throws `The UI plugin <id> has stopped.`       |
+| `moonrakerFetch`, `gcode`, `settings.set` | Rejects with `The UI plugin <id> has stopped.` |
+| `notify`                                  | Does nothing                                   |
+| `moonrakerUrl`                            | `null`                                         |
+| `settings.get`                            | Works. After a printer switch, the `default`   |
+| `printer`                                 | The state of the printer now on the page       |
+| `vue`                                     | Works                                          |
