@@ -8,7 +8,7 @@ How a UI plugin is written and loaded is in [ui-plugins.md](ui-plugins.md).
 | `vue`                                           | The UI's own Vue 2, to build components with                         |
 | `addTile({ name, title, component })`           | Adds a dashboard tile in the UI's own frame                          |
 | `patchTile(sharedName, patch)`                  | Changes one of the UI's own tiles                                    |
-| `printer`                                       | The printer state the UI already keeps                               |
+| `printer`                                       | Every Klipper object the UI keeps, by name                           |
 | `moonrakerUrl`                                  | The address the UI reaches the printer's Moonraker at                |
 | `moonrakerFetch(path, request)`                 | `fetch` of a Moonraker path, with the UI's own login                 |
 | `gcode(script)`                                 | Sends G-code to the printer                                          |
@@ -81,6 +81,21 @@ It throws:
 
 The printer state the UI already keeps. It is read each time, so it is always the current one.
 
+It holds every Klipper object of the printer by its name, as Moonraker reports it, such as
+`api.printer.print_stats.state` or `api.printer.extruder.temperature`. Neither UI follows `menu`
+objects, and Fluidd also skips every object with `menu` anywhere in its name.
+
+An object the printer has not reported yet is missing in Mainsail. Fluidd starts some objects with
+stand-in values instead: `webhooks.state` is `'shutdown'` and `toolhead.position` is `[0, 0, 0]`
+until the printer reports them. Check an object is there before you read inside it, and do not trust
+a value before the printer is ready.
+
+Read in a render function, a change redraws the tile. A value read once in `onMount` does not
+change.
+
+Both UIs keep their own fields next to the objects: Mainsail `hostname` and `software_version`,
+Fluidd `objects`. Read only Klipper objects, so the UI plugin works in both.
+
 ## moonrakerUrl
 
 The address the UI reaches the printer's Moonraker at, with no `/` at the end. It follows the UI
@@ -91,21 +106,42 @@ through a proxy and on any port. It is `null` once the UI plugin has stopped.
 `fetch` of `${moonrakerUrl}/${path}`, such as `moonrakerFetch('server/info')`. `request` is the
 `fetch` options, and is optional.
 
-When the UI is logged in to Moonraker, every request gets a new one-use login token, so it works on
-a printer with Moonraker logins on. It returns the `fetch` answer as it is: check `response.ok`
-yourself.
+In Fluidd, every request first asks Moonraker for a new one-use login token and adds it, so it
+works on a printer with Moonraker logins on. A user Moonraker trusts gets no token. Mainsail adds no
+token.
+
+It returns the `fetch` answer as it is: check `response.ok` yourself. Moonraker answers in JSON,
+with the data under `result`:
+
+```js
+const response = await api.moonrakerFetch('printer/objects/query?print_stats', { signal });
+if (!response.ok) throw new Error(`The printer answered ${response.status}.`);
+const { result } = await response.json();
+const printState = result.status.print_stats.state;
+```
+
+`request.signal` works as in `fetch`. Pass the signal of an `AbortController` and abort it in the
+stop function, so a request still open ends when the UI plugin leaves the page. See Life cycle in
+[ui-plugins.md](ui-plugins.md).
 
 ## gcode(script)
 
-Sends G-code through the UI's own connection, such as `gcode('G28')`. It returns a promise.
+Sends G-code through the UI's own connection, such as `gcode('G28')`. It returns a promise:
+
+- It resolves with Moonraker's answer, `'ok'`, once Klipper has run the script.
+- It rejects with Moonraker's error, `{ code, message }`, when Klipper refuses the script, for
+  example an unknown command.
+- It rejects with the UI's own error, or with none, when the UI is not connected to the printer.
 
 ## notify(message)
 
-Shows a notice to the user, as `<title>: <message>`.
+Shows a notice to the user, as `<title>: <message>`. Fluidd shows it as its own notice, for 2
+seconds. Mainsail shows it as its own toast.
 
 ## settings.get(key) and settings.set(key, value)
 
-`settings.get(key)` returns the saved value, or the `default` of that key in `settings`.
+`settings.get(key)` returns the saved value, or the `default` of that key in `settings`. Read in a
+render function, a new value redraws the tile. A value read once in `onMount` stays the old one.
 
 `settings.set(key, value)` saves the value in the printer's Moonraker database, and returns a
 promise. It does not check that the key is in `settings`, nor the value's type. Only the keys in

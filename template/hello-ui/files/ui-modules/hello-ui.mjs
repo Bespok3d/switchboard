@@ -17,36 +17,41 @@ export default {
   ],
   onMount (api) {
     const card = api.vue.observable({ klippyState: null, problem: null, isAsking: false })
+    const openRequests = new AbortController()
     api.addTile({ name: 'hello-ui', title: 'Hello', component: helloCard(api, card) })
-    refreshKlippyState(api, card)
-    const pollTimer = setInterval(refreshKlippyState, POLL_INTERVAL_MS, api, card)
-    return stopPolling.bind(null, pollTimer)
+    refreshKlippyState(api, card, openRequests.signal)
+    const pollTimer = setInterval(refreshKlippyState, POLL_INTERVAL_MS, api, card, openRequests.signal)
+    return stopPolling.bind(null, pollTimer, openRequests)
   }
 }
 
-// The stop function: Switchboard runs it when the ui-plugin leaves the page.
-function stopPolling (pollTimer) {
+// The stop function: Switchboard runs it when the ui-plugin leaves the page. It ends the timer and
+// the request still waiting for the printer.
+function stopPolling (pollTimer, openRequests) {
   clearInterval(pollTimer)
+  openRequests.abort()
 }
 
 // Never throws, so a printer that does not answer shows on the card instead of stopping the ui-plugin.
+// A request ended by the stop function shows nothing: the card is off the page.
 // A slow printer skips a round rather than piling up requests whose late answers overwrite newer ones.
-async function refreshKlippyState (api, card) {
+async function refreshKlippyState (api, card, stopSignal) {
   if (card.isAsking) return
   card.isAsking = true
   try {
-    const info = await moonrakerResult(api, 'server/info')
+    const info = await moonrakerResult(api, 'server/info', stopSignal)
     card.klippyState = info.klippy_state
     card.problem = null
   } catch (error) {
+    if (stopSignal.aborted) return
     card.problem = error.message
   } finally {
     card.isAsking = false
   }
 }
 
-async function moonrakerResult (api, path) {
-  const response = await api.moonrakerFetch(path)
+async function moonrakerResult (api, path, stopSignal) {
+  const response = await api.moonrakerFetch(path, { signal: stopSignal })
   if (!response.ok) throw new Error(`The printer answered ${response.status} to ${path}.`)
   const body = await response.json()
   return body.result

@@ -29,27 +29,29 @@ The full guide is [doc/ui-plugins.md](doc/ui-plugins.md), every `api` call is in
 A ui-plugin is one `.mjs` file whose default export is:
 
 ```js
-let timer; // state at the top of the file starts fresh for every mount
-
 export default {
   id: 'hello', // lower-case words joined by dashes, unique
   title: 'Hello', // optional, shown in settings; the id when left out
   capabilities: ['camera'], // may be []; of two ui-plugins with one capability, the user picks one
   uis: ['fluidd', 'mainsail'], // the UIs it runs in
-  minSwitchboardVersion: '0.1.0-pre.6', // the oldest Switchboard it runs on
+  minSwitchboardVersion: '0.1.0-pre.7', // the oldest Switchboard it runs on
   settings: [
     // optional; shown in settings, saved in the Moonraker database
     { key: 'fps', label: 'Frames per second', type: 'number', default: 30 },
   ],
   async onMount(api) {
     api.addTile({ name: 'hello', title: 'Hello', component: HelloComponent });
-    timer = setInterval(checkCamera, 5000);
+    const cameraTimer = setInterval(checkCamera, 5000, api);
+    return stopCamera.bind(null, cameraTimer); // the stop function
   },
   onUnmount() {
-    // onUnmount itself is optional
-    clearInterval(timer);
+    // optional; runs after the stop function
   },
 };
+
+function stopCamera(cameraTimer) {
+  clearInterval(cameraTimer);
+}
 ```
 
 `minSwitchboardVersion` is required. A UI whose Switchboard is older lists the ui-plugin under UI
@@ -67,8 +69,8 @@ then, so its api calls from `onUnmount` are refused.
 finished mounting and unmounting. An `onMount` or `onUnmount` still running after 10 seconds keeps
 running, but no longer holds up the other ui-plugins.
 
-Every mount runs the file again from its text, so state at the top of the file, like `timer` above,
-is fresh for every mount. Code at the top of the file runs again too: keep side effects, such as
+Every mount runs the file again from its text, so state at the top of the file is fresh for every
+mount. Code at the top of the file runs again too: keep side effects, such as
 defining a custom element, in `onMount`.
 
 A ui-plugin runs from its text, not from a file address: `import.meta.url` is not its file, and it

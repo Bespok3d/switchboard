@@ -21,19 +21,21 @@ const UIS = [
 ]
 
 // A printer with the template installed, whose Moonraker gives every request the same answer and
-// keeps the address of each one.
+// keeps the address and the stop signal of each one.
 function printerWithTemplate (adapter, moonrakerAnswer) {
   const moonrakerRequests = []
+  const requestStopSignals = []
   const host = fakeHost({ adapter, uiPluginFiles: { 'hello-ui.mjs': helloUiFile } })
   const answeringHost = {
     ...host,
     fetch: async function answerMoonraker (requestUrl, request) {
       if (requestUrl.includes(`/server/files/${UI_PLUGIN_FOLDER}/`)) return host.fetch(requestUrl, request)
       moonrakerRequests.push(requestUrl)
+      requestStopSignals.push(request?.signal)
       return moonrakerAnswer
     }
   }
-  return { host: answeringHost, moonrakerRequests, switchboard: createSwitchboard(answeringHost) }
+  return { host: answeringHost, moonrakerRequests, requestStopSignals, switchboard: createSwitchboard(answeringHost) }
 }
 
 function settled () {
@@ -113,5 +115,18 @@ UIS.forEach(function testTemplateIn ({ adapter, tileName }) {
     await settled()
 
     assert.equal(moonrakerRequests.length, 1)
+  })
+
+  test(`${adapter.uiName}: the template ends its open request when it leaves the page`, async (context) => {
+    context.mock.timers.enable({ apis: ['setInterval'] })
+    const { requestStopSignals, switchboard } = printerWithTemplate(adapter, NEVER_ANSWERED)
+    context.after(() => switchboard.stop())
+    await switchboard.start(PRINTER_URL)
+    await settled()
+    assert.equal(requestStopSignals[0].aborted, false)
+
+    await switchboard.stop()
+    await settled()
+    assert.equal(requestStopSignals[0].aborted, true)
   })
 })

@@ -7,7 +7,7 @@
   "description": "A Hello tile in Fluidd and Mainsail: Klipper's state, and a button that shows a greeting you set under Settings > UI plugins.",
   "tagline": "A first UI plugin to copy.",
   "category": "ui",
-  "channel": "stable",
+  "channel": "experiment",
   "printer_specific": false,
   "source": "https://example.com/your-repo",
   "homepage": "https://example.com/your-repo",

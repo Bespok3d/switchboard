@@ -65,7 +65,36 @@ The file then runs from its text, not from an address. So:
 the stop function.
 
 When the UI plugin leaves the page, Switchboard runs the stop function first, then `onUnmount`.
-Together they must clear everything the UI plugin started: timers, listeners, open requests.
+Together they must clear everything the UI plugin started: timers, listeners, open requests. One
+`AbortController` per mount ends the open requests:
+
+```js
+export default {
+  // id, capabilities, uis, minSwitchboardVersion as above
+  onMount(api) {
+    const openRequests = new AbortController();
+    const pollTimer = setInterval(refresh, 5000, api, openRequests.signal);
+    return stopPolling.bind(null, pollTimer, openRequests);
+  },
+};
+
+function stopPolling(pollTimer, openRequests) {
+  clearInterval(pollTimer);
+  openRequests.abort();
+}
+
+function refresh(api, signal) {
+  api.moonrakerFetch('server/info', { signal }).then(showKlippyState, showProblem);
+}
+```
+
+`showKlippyState` and `showProblem` are the UI plugin's own. The template in
+[../template/](../template/README.md) does the same, and also skips a round while the printer has
+not answered, so a slow printer does not pile up requests.
+
+A request ended this way rejects: with an `AbortError` when it had gone out, or with
+`The UI plugin <id> has stopped.` when it had not. Catch it as any failed request: the UI plugin is
+off the page by then, so what it shows is not seen.
 
 - It leaves the page when the user switches to another printer, or when the UI plugin fails.
 - `onUnmount` runs once for every `onMount` that was called, also when `onMount` threw.
@@ -121,8 +150,32 @@ A UI plugin that only adds its own tile needs no capability: use `capabilities: 
 
 `minSwitchboardVersion` is a version like `'0.1.0'` or `'0.1.0-pre.7'`, compared the semver way. A
 UI whose Switchboard is older lists the UI plugin as "Not loaded: It needs Switchboard X or newer.
-This UI has Switchboard Y." and does not run it. Set it to the Switchboard version that first had
-everything your UI plugin uses.
+This UI has Switchboard Y." and does not run it.
+
+Set it to the Switchboard version that first had everything your UI plugin uses. Every call in
+[api.md](api.md) and every rule here is in `'0.1.0-pre.7'`: use that. When a later Switchboard adds
+something you use, its entry in [../CHANGELOG.md](../CHANGELOG.md) names it: use that version.
+
+## How it looks
+
+Fluidd and Mainsail both draw with Vuetify 2. The `api` gives no Vuetify components: build plain
+elements with Vuetify 2's class names, like `v-btn`, `pa-4` or `text-caption`, and they look like the
+UI's own. In a render function, `this.$vuetify.theme.dark` tells a dark theme from a light one: add
+`theme--dark` or `theme--light` to elements that change with it. The template's button shows how.
+
+## Try it on a printer
+
+On a printer with the Bespok3d Fluidd or Mainsail plugin, a UI plugin file can be tried without
+building a Bespok3d plugin:
+
+1. Put the `.mjs` file in the folder `bespok3d/moonraker/ui-modules/` of the printer's config files.
+   In Fluidd: Configuration, open the folder, and drag the file into it. Its upload button does not
+   offer `.mjs` files. In Mainsail: Machine, open the folder, and upload or drag the file.
+2. Reload the page. Settings > UI plugins lists it, with its state.
+3. After a change, upload it again and reload.
+4. When done, delete the file there and reload.
+
+A file put there by hand is not a Bespok3d plugin: the app does not list it, update it or remove it.
 
 ## What the user sees in settings
 
