@@ -1,4 +1,4 @@
-From 34ae830722c34d0bf9732175f9e216bc352e035f Mon Sep 17 00:00:00 2001
+From 2f0d00124675de94c7d5ebacb9cb74f112743df6 Mon Sep 17 00:00:00 2001
 From: Lucio <unlucio@gmail.com>
 Date: Tue, 1 Dec 2026 04:34:41 +0100
 Subject: [PATCH 4/4] fix(switchboard): ask the printer for real past
@@ -13,14 +13,14 @@ empty Tune page. Each request now names one unknown object, new on every call.
  2 files changed, 5 insertions(+), 3 deletions(-)
 
 diff --git a/src/api/socketActions.ts b/src/api/socketActions.ts
-index 7b6657a..eb59f63 100644
+index 7b6657a..02f7746 100644
 --- a/src/api/socketActions.ts
 +++ b/src/api/socketActions.ts
 @@ -2,6 +2,7 @@ import Vue from 'vue'
  import { Globals, Waits } from '@/globals'
  import type { EmitOptions, RequestOptions } from '@/plugins/socketClient'
  import { consola } from 'consola'
-+import { uncachedListParams, uncachedObjects } from '@/switchboard/core/index.mjs'
++import { uncachedListParams, uncachedObjects } from '@bespok3d/switchboard'
  
  const baseEmit = async <
    M extends Moonraker.Method,

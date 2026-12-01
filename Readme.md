@@ -97,23 +97,29 @@ and edits their settings. Changes apply after a page reload.
 
 ## Build
 
-Needs git, rsync, Node 24 and corepack (Fluidd), npm (Mainsail).
+Needs git, Node 24 and corepack (Fluidd), npm (Mainsail). The build packs `@bespok3d/switchboard`
+from this checkout and installs it into the UI, so it never downloads Switchboard.
 
 ```sh
-git submodule update --init
 scripts/build.sh fluidd     # result in dist/fluidd/
 scripts/build.sh mainsail   # result in dist/mainsail/
 ```
 
 The gate, `scripts/check.sh`, runs the core tests and checks each series still applies to a fresh
-clone of its release. It needs the network.
+clone of its release. It needs the network and the lib_bespok3d submodule:
+
+```sh
+git submodule update --init
+scripts/check.sh
+```
 
 ## Use it from another repo
 
-Switchboard is the npm package `@bespok3d/switchboard`. A repo that ships a built UI adds it as a
-dev dependency and runs its build script from there:
+Switchboard is the npm package `@bespok3d/switchboard`, published on the gitea npm registry. The
+patch series makes Fluidd and Mainsail import it and points the `@bespok3d` scope at gitea;
+`scripts/build.sh` adds it to the UI. A repo that ships a built UI runs this checkout's build
+script and copies `dist/<ui>/`:
 
 ```sh
-npm ci
-bash node_modules/@bespok3d/switchboard/scripts/build.sh fluidd   # result in node_modules/@bespok3d/switchboard/dist/fluidd/
+/path/to/switchboard/scripts/build.sh fluidd   # result in /path/to/switchboard/dist/fluidd/
 ```

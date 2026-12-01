@@ -1,4 +1,4 @@
-From 1b1101111669f5d8bdb5fee3ad7e90f099dc62ab Mon Sep 17 00:00:00 2001
+From e738189f9c0ffde6ff67dfb879bc24d42326d757 Mon Sep 17 00:00:00 2001
 From: Lucio <unlucio@gmail.com>
 Date: Tue, 1 Dec 2026 03:37:00 +0100
 Subject: [PATCH 2/4] feat(switchboard): show ui-plugin tiles on the dashboard
@@ -9,14 +9,14 @@ Subject: [PATCH 2/4] feat(switchboard): show ui-plugin tiles on the dashboard
  2 files changed, 26 insertions(+), 7 deletions(-)
 
 diff --git a/src/store/layout/mutations.ts b/src/store/layout/mutations.ts
-index 534adb9..3d2bf11 100644
+index 534adb9..17cddc3 100644
 --- a/src/store/layout/mutations.ts
 +++ b/src/store/layout/mutations.ts
 @@ -3,6 +3,7 @@ import type { MutationTree } from 'vuex'
  import { createState } from './state'
  import type { LayoutConfig, LayoutState, LayoutContainer } from './types'
  import type { DiagnosticsCardContainer } from '../diagnostics/types'
-+import { isUiPluginTileId } from '@/switchboard/core/index.mjs'
++import { isUiPluginTileId } from '@bespok3d/switchboard'
  
  export const mutations = {
    /**
@@ -30,7 +30,7 @@ index 534adb9..3d2bf11 100644
              ]
            }
 diff --git a/src/views/Dashboard.vue b/src/views/Dashboard.vue
-index a01c43f..138765a 100644
+index a01c43f..859e66e 100644
 --- a/src/views/Dashboard.vue
 +++ b/src/views/Dashboard.vue
 @@ -18,7 +18,7 @@
@@ -46,7 +46,7 @@ index a01c43f..138765a 100644
  import BeaconCard from '@/components/widgets/beacon/BeaconCard.vue'
  import AfcCard from '@/components/widgets/afc/AfcCard.vue'
  import type Sortable from 'sortablejs'
-+import { containersToSave, dashboardContainers, registeredTileIds, resolveTile } from '@/switchboard/core/index.mjs'
++import { containersToSave, dashboardContainers, registeredTileIds, resolveTile } from '@bespok3d/switchboard'
 +import { switchboardRegistry } from '@/switchboard/registry'
  
  @Component({

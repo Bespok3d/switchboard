@@ -1,4 +1,4 @@
-From d8906f31c2d951178fa0525eebd8fafb16c254f8 Mon Sep 17 00:00:00 2001
+From c6477006570424466f3dc97e4baec10876fa474e Mon Sep 17 00:00:00 2001
 From: Lucio <unlucio@gmail.com>
 Date: Tue, 1 Dec 2026 03:37:01 +0100
 Subject: [PATCH 3/4] feat(switchboard): add the ui-plugins section to settings

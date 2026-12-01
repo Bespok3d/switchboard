@@ -1,17 +1,38 @@
-From 68433b790f8c57da189dbcc4ffa5b5f087e677c5 Mon Sep 17 00:00:00 2001
+From 71fe4d2648d0ae0995792fd5bd699b5910ace9bd Mon Sep 17 00:00:00 2001
 From: Lucio <unlucio@gmail.com>
 Date: Tue, 1 Dec 2026 03:36:59 +0100
 Subject: [PATCH 1/4] feat(switchboard): load the ui-plugins once Moonraker is
  ready
 
 ---
+ .npmrc                      |  1 +
+ pnpm-workspace.yaml         |  2 ++
  src/main.ts                 |  2 ++
  src/switchboard/index.ts    | 69 +++++++++++++++++++++++++++++++++++++
  src/switchboard/registry.ts |  9 +++++
- 3 files changed, 80 insertions(+)
+ 5 files changed, 83 insertions(+)
+ create mode 100644 .npmrc
  create mode 100644 src/switchboard/index.ts
  create mode 100644 src/switchboard/registry.ts
 
+diff --git a/.npmrc b/.npmrc
+new file mode 100644
+index 0000000..d7326dd
+--- /dev/null
++++ b/.npmrc
+@@ -0,0 +1 @@
++@bespok3d:registry=https://git.unlucio.com/api/packages/unlucio/npm/
+diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
+index 364d6da..6b9fa13 100644
+--- a/pnpm-workspace.yaml
++++ b/pnpm-workspace.yaml
+@@ -1,4 +1,6 @@
+ minimumReleaseAge: 1440
++minimumReleaseAgeExclude:
++  - '@bespok3d/*'
+ 
+ allowBuilds:
+   '@parcel/watcher': true
 diff --git a/src/main.ts b/src/main.ts
 index b907eeb..30e562e 100644
 --- a/src/main.ts
@@ -31,7 +52,7 @@ index b907eeb..30e562e 100644
 +startSwitchboard()
 diff --git a/src/switchboard/index.ts b/src/switchboard/index.ts
 new file mode 100644
-index 0000000..f9fc47b
+index 0000000..3354313
 --- /dev/null
 +++ b/src/switchboard/index.ts
 @@ -0,0 +1,69 @@
@@ -48,7 +69,7 @@ index 0000000..f9fc47b
 +import { isMoonrakerNotFoundError } from '@/util/is-socket-error'
 +import CollapsableCard from '@/components/common/CollapsableCard.vue'
 +import AppSetting from '@/components/ui/AppSetting.vue'
-+import { createSwitchboard, isMissingFolderError } from './core/index.mjs'
++import { createSwitchboard, isMissingFolderError } from '@bespok3d/switchboard'
 +import { switchboardRegistry } from './registry'
 +
 +const INFO_TIMEOUT_MS = 2000
@@ -106,7 +127,7 @@ index 0000000..f9fc47b
 +}
 diff --git a/src/switchboard/registry.ts b/src/switchboard/registry.ts
 new file mode 100644
-index 0000000..b8de8de
+index 0000000..819cc34
 --- /dev/null
 +++ b/src/switchboard/registry.ts
 @@ -0,0 +1,9 @@
@@ -116,7 +137,7 @@ index 0000000..b8de8de
 +// pulling in the store, the socket and the settings parts that start the switchboard.
 +
 +import Vue from 'vue'
-+import { createTileRegistry, fluiddAdapter } from './core/index.mjs'
++import { createTileRegistry, fluiddAdapter } from '@bespok3d/switchboard'
 +
 +export const switchboardRegistry = createTileRegistry(Vue, fluiddAdapter)
 -- 

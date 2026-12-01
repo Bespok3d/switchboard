@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 # SPDX-License-Identifier: GPL-3.0-only
-# Build one UI with the switchboard in it: clone the pinned release, copy core in, apply the patch
-# series, build with the UI's own tools, and put the result in dist/<ui>/.
+# Build one UI with the switchboard in it: clone the pinned release, apply the patch series, install
+# @bespok3d/switchboard packed from this checkout, build with the UI's own tools, and put the result
+# in dist/<ui>/.
 #
 #   scripts/build.sh fluidd | mainsail
 set -euo pipefail
@@ -22,27 +23,27 @@ WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/switchboard-build.XXXXXX")"
 trap 'rm -rf "${WORK_DIR:?}"' EXIT
 SOURCE_DIR="$WORK_DIR/$UI"
 
-# The patches import core from src/switchboard/core/. Its tests stay here: the UI never runs them.
-copy_core() {
-    mkdir -p "$SOURCE_DIR/src/switchboard/core"
-    rsync -a --exclude tests "$REPO_ROOT/core/" "$SOURCE_DIR/src/switchboard/core/"
+# The UI gets the code in this checkout, packed as it would be published, never a registry copy.
+pack_switchboard() {
+    npm pack --pack-destination "$WORK_DIR" "$REPO_ROOT" | tail -n 1
 }
 
 # Fluidd pins pnpm in package.json and corepack fetches that exact version.
 build_fluidd() {
-    ( cd "$SOURCE_DIR" && corepack pnpm install --frozen-lockfile && corepack pnpm run build )
+    ( cd "$SOURCE_DIR" && corepack pnpm install --frozen-lockfile \
+        && corepack pnpm add "file:$SWITCHBOARD_TARBALL" && corepack pnpm run build )
 }
 
 # Mainsail's npm build script also zips the result, which nothing here uses, so only vite runs.
 build_mainsail() {
-    ( cd "$SOURCE_DIR" && npm ci && ./node_modules/.bin/vite build )
+    ( cd "$SOURCE_DIR" && npm ci && npm install "file:$SWITCHBOARD_TARBALL" && ./node_modules/.bin/vite build )
 }
 
 echo "Cloning $UI $(upstream_field "$UI" 3)"
 clone_upstream "$UI" "$SOURCE_DIR"
-copy_core
 echo "Applying the $UI patch series"
 apply_series "$UI" "$SOURCE_DIR"
+SWITCHBOARD_TARBALL="$WORK_DIR/$(pack_switchboard)"
 "build_$UI"
 rm -rf "${REPO_ROOT:?}/dist/${UI:?}"
 mkdir -p "$REPO_ROOT/dist"

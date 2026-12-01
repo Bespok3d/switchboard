@@ -1,21 +1,25 @@
 {
   "name": "@bespok3d/switchboard",
-  "version": "0.1.0-pre.4",
-  "description": "One plugin system for Fluidd and Mainsail: a loader, its api and the patch series that put it in each UI.",
+  "version": "0.1.0-pre.5",
+  "description": "One plugin system for Fluidd and Mainsail: the ui-plugin loader and its api, imported by the Switchboard patch series of each UI.",
   "license": "GPL-3.0-only",
   "repository": {
     "type": "git",
     "url": "https://git.unlucio.com/unlucio/Bespok3d_witchboard.git"
   },
+  "type": "module",
+  "main": "./core/index.mjs",
+  "types": "./core/index.d.mts",
+  "exports": {
+    ".": {
+      "types": "./core/index.d.mts",
+      "default": "./core/index.mjs"
+    }
+  },
   "files": [
-    "UPSTREAM",
     "CHANGELOG.md",
     "core/",
-    "!core/tests/",
-    "fluidd/patches/",
-    "mainsail/patches/",
-    "scripts/build.sh",
-    "scripts/upstream-lib.sh"
+    "!core/tests/"
   ],
   "publishConfig": {
     "registry": "https://git.unlucio.com/api/packages/unlucio/npm/"

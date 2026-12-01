@@ -1,4 +1,4 @@
-From 668f0cc09c6895f97e90681ccbfb7e3918704d3d Mon Sep 17 00:00:00 2001
+From 57ec5b6b14fa5ec481f8dd9afa54ed3fa7fbf901 Mon Sep 17 00:00:00 2001
 From: Lucio <unlucio@gmail.com>
 Date: Tue, 1 Dec 2026 03:42:09 +0100
 Subject: [PATCH 2/4] feat(switchboard): show ui-plugin panels on the dashboard
@@ -11,14 +11,14 @@ Subject: [PATCH 2/4] feat(switchboard): show ui-plugin panels on the dashboard
  4 files changed, 38 insertions(+), 14 deletions(-)
 
 diff --git a/src/components/mixins/dashboard.ts b/src/components/mixins/dashboard.ts
-index 7da3685..58fb82d 100644
+index 7da3685..66e18fa 100644
 --- a/src/components/mixins/dashboard.ts
 +++ b/src/components/mixins/dashboard.ts
 @@ -2,6 +2,8 @@ import Component from 'vue-class-component'
  import BaseMixin from '@/components/mixins/base'
  import { capitalize } from '@/plugins/helpers'
  import { GuiMacrosStateMacrogroup } from '@/store/gui/macros/types'
-+import { panelTitle } from '@/switchboard/core/index.mjs'
++import { panelTitle } from '@bespok3d/switchboard'
 +import { switchboardRegistry } from '@/switchboard/registry'
  import {
      mdiArrowCollapseVertical,
@@ -34,14 +34,14 @@ index 7da3685..58fb82d 100644
              const groupId = name.split('_')[1] ?? ''
              const group = this.macrogroups.find((group: GuiMacrosStateMacrogroup) => group.id === groupId)
 diff --git a/src/components/settings/Dashboard/Sortable.vue b/src/components/settings/Dashboard/Sortable.vue
-index d9487a0..0eda6f0 100644
+index d9487a0..db636ee 100644
 --- a/src/components/settings/Dashboard/Sortable.vue
 +++ b/src/components/settings/Dashboard/Sortable.vue
 @@ -42,6 +42,8 @@ import { mdiInformation, mdiLock } from '@mdi/js'
  import DashboardMixin from '@/components/mixins/dashboard'
  import SettingsDashboardSortableItem from '@/components/settings/Dashboard/SortableItem.vue'
  import { GuiStateLayoutoption } from '@/store/gui/types'
-+import { panelsToSave } from '@/switchboard/core/index.mjs'
++import { panelsToSave } from '@bespok3d/switchboard'
 +import { switchboardRegistry } from '@/switchboard/registry'
  
  @Component({
@@ -72,7 +72,7 @@ index d9487a0..0eda6f0 100644
      }
  }
 diff --git a/src/pages/Dashboard.vue b/src/pages/Dashboard.vue
-index 7327676..29b7334 100644
+index 7327676..f773fa0 100644
 --- a/src/pages/Dashboard.vue
 +++ b/src/pages/Dashboard.vue
 @@ -2,10 +2,10 @@
@@ -167,7 +167,7 @@ index 7327676..29b7334 100644
  import ToolheadControlPanel from '@/components/panels/ToolheadControlPanel.vue'
  import TemperaturePanel from '@/components/panels/TemperaturePanel.vue'
  import WebcamPanel from '@/components/panels/WebcamPanel.vue'
-+import { resolveTile } from '@/switchboard/core/index.mjs'
++import { resolveTile } from '@bespok3d/switchboard'
 +import { switchboardRegistry } from '@/switchboard/registry'
  
  @Component({
@@ -183,14 +183,14 @@ index 7327676..29b7334 100644
  }
  </script>
 diff --git a/src/store/gui/getters.ts b/src/store/gui/getters.ts
-index 2da2695..195dbfa 100644
+index 2da2695..e835365 100644
 --- a/src/store/gui/getters.ts
 +++ b/src/store/gui/getters.ts
 @@ -3,6 +3,8 @@ import { GuiState, GuiStateDashboard, GuiStateLayoutoption } from '@/store/gui/t
  import { GuiMacrosStateMacrogroup } from '@/store/gui/macros/types'
  import { allDashboardPanels, defaultTheme, themes } from '@/store/variables'
  import { RootState, Theme } from '@/store/types'
-+import { possiblePanelNames } from '@/switchboard/core/index.mjs'
++import { possiblePanelNames } from '@bespok3d/switchboard'
 +import { switchboardRegistry } from '@/switchboard/registry'
  
  export const getters: GetterTree<GuiState, RootState> = {

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-pre.5
+
+- Switchboard is now a package that Fluidd and Mainsail install: the patch series imports the
+  loader from `@bespok3d/switchboard` instead of copying it into the UI's source, and the build
+  adds the package packed from this checkout.
+- The package now holds only the loader and its api. To build a UI, run `scripts/build.sh` from a
+  Switchboard checkout.
+
 ## 0.1.0-pre.4
 
 - Snap-ins are now called ui-plugins. The section in Fluidd's and Mainsail's settings is now

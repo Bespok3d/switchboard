@@ -1,4 +1,4 @@
-From 15085f1a3aa290392adaeae6cbe3408bf086dbc5 Mon Sep 17 00:00:00 2001
+From 3b844f6012cd3d5bb4e2249499e72b1408472f21 Mon Sep 17 00:00:00 2001
 From: Lucio <unlucio@gmail.com>
 Date: Tue, 1 Dec 2026 04:35:20 +0100
 Subject: [PATCH 4/4] fix(switchboard): ask the printer for real past
@@ -15,14 +15,14 @@ every call.
  3 files changed, 21 insertions(+), 6 deletions(-)
 
 diff --git a/src/store/farm/printer/actions.ts b/src/store/farm/printer/actions.ts
-index 5cd4170..52077ad 100644
+index 5cd4170..89cd99d 100644
 --- a/src/store/farm/printer/actions.ts
 +++ b/src/store/farm/printer/actions.ts
 @@ -1,6 +1,7 @@
  import { ActionTree } from 'vuex'
  import { FarmPrinterState } from '@/store/farm/printer/types'
  import { RootState } from '@/store/types'
-+import { uncachedListParams, uncachedObjects } from '@/switchboard/core/index.mjs'
++import { uncachedListParams, uncachedObjects } from '@bespok3d/switchboard'
  
  export const actions: ActionTree<FarmPrinterState, RootState> = {
      reset({ commit }) {
@@ -44,14 +44,14 @@ index 5cd4170..52077ad 100644
              })
      },
 diff --git a/src/store/printer/actions.ts b/src/store/printer/actions.ts
-index cbcf069..9642763 100644
+index cbcf069..01f3778 100644
 --- a/src/store/printer/actions.ts
 +++ b/src/store/printer/actions.ts
 @@ -2,6 +2,7 @@ import Vue from 'vue'
  import { ActionTree } from 'vuex'
  import { PrinterState } from '@/store/printer/types'
  import { RootState } from '@/store/types'
-+import { uncachedListParams, uncachedObjects } from '@/switchboard/core/index.mjs'
++import { uncachedListParams, uncachedObjects } from '@bespok3d/switchboard'
  
  export const actions: ActionTree<PrinterState, RootState> = {
      reset({ commit }) {

@@ -1,10 +1,11 @@
-From c3f237a2f9be90214c1787c4bf102aace8de9a88 Mon Sep 17 00:00:00 2001
+From f2221bdd7de59f84415e2818ed81eda0bb07ff88 Mon Sep 17 00:00:00 2001
 From: Lucio <unlucio@gmail.com>
 Date: Tue, 1 Dec 2026 03:42:09 +0100
 Subject: [PATCH 1/4] feat(switchboard): load the ui-plugins once Moonraker is
  connected
 
 ---
+ .npmrc                                |  1 +
  src/main.ts                           |  6 ++-
  src/switchboard/index.ts              | 73 +++++++++++++++++++++++++++
  src/switchboard/registry.ts           |  9 ++++
@@ -12,12 +13,20 @@ Subject: [PATCH 1/4] feat(switchboard): load the ui-plugins once Moonraker is
  src/types/moonraker/FileManagerRPC.ts | 28 ++++++++++
  src/types/moonraker/PrinterRPC.ts     |  9 ++++
  src/types/moonraker/index.ts          |  4 +-
- 7 files changed, 172 insertions(+), 3 deletions(-)
+ 8 files changed, 173 insertions(+), 3 deletions(-)
+ create mode 100644 .npmrc
  create mode 100644 src/switchboard/index.ts
  create mode 100644 src/switchboard/registry.ts
  create mode 100644 src/types/moonraker/DatabaseRPC.ts
  create mode 100644 src/types/moonraker/FileManagerRPC.ts
 
+diff --git a/.npmrc b/.npmrc
+new file mode 100644
+index 0000000..d7326dd
+--- /dev/null
++++ b/.npmrc
+@@ -0,0 +1 @@
++@bespok3d:registry=https://git.unlucio.com/api/packages/unlucio/npm/
 diff --git a/src/main.ts b/src/main.ts
 index afe3dbc..54f3bde 100644
 --- a/src/main.ts
@@ -48,7 +57,7 @@ index afe3dbc..54f3bde 100644
 +})
 diff --git a/src/switchboard/index.ts b/src/switchboard/index.ts
 new file mode 100644
-index 0000000..7fcc4e4
+index 0000000..890f081
 --- /dev/null
 +++ b/src/switchboard/index.ts
 @@ -0,0 +1,73 @@
@@ -62,7 +71,7 @@ index 0000000..7fcc4e4
 +import store from '@/store'
 +import Panel from '@/components/ui/Panel.vue'
 +import SettingsRow from '@/components/settings/SettingsRow.vue'
-+import { createSwitchboard } from './core/index.mjs'
++import { createSwitchboard } from '@bespok3d/switchboard'
 +import { switchboardRegistry } from './registry'
 +
 +const switchboard = createSwitchboard({
@@ -127,7 +136,7 @@ index 0000000..7fcc4e4
 +}
 diff --git a/src/switchboard/registry.ts b/src/switchboard/registry.ts
 new file mode 100644
-index 0000000..d75dc25
+index 0000000..a860690
 --- /dev/null
 +++ b/src/switchboard/registry.ts
 @@ -0,0 +1,9 @@
@@ -137,7 +146,7 @@ index 0000000..d75dc25
 +// pulling in the store, the socket and the settings parts that start the switchboard.
 +
 +import Vue from 'vue'
-+import { createTileRegistry, mainsailAdapter } from './core/index.mjs'
++import { createTileRegistry, mainsailAdapter } from '@bespok3d/switchboard'
 +
 +export const switchboardRegistry = createTileRegistry(Vue, mainsailAdapter)
 diff --git a/src/types/moonraker/DatabaseRPC.ts b/src/types/moonraker/DatabaseRPC.ts
