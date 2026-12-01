@@ -177,3 +177,86 @@ test('onMount and onUnmount run on the file\'s own export, so state kept on this
   switchboard.stop()
   assert.deepEqual(unmountedTimers, ['camera-poll'])
 })
+
+test('a file that exports only the old setup still runs on its own export, and the stop function setup returned runs on unmount', async () => {
+  const mountedApis = []
+  const stoppedTimers = []
+  const host = fakeHost({
+    adapter: fluiddAdapter,
+    uiPluginFiles: {
+      'old.mjs': uiPluginModule({
+        id: 'old',
+        setup: function startTimerOnThis (api) {
+          mountedApis.push(api)
+          this.timer = 'camera-poll'
+          return function stopTimerOnThis () { stoppedTimers.push(this.timer) }
+        }
+      })
+    }
+  })
+  const switchboard = createSwitchboard(host)
+  await switchboard.start(PRINTER_URL)
+
+  assert.equal(switchboard.state.uiPlugins[0].status, 'running')
+  assert.equal(typeof mountedApis[0].gcode, 'function', 'setup gets the same api as onMount')
+  switchboard.stop()
+  assert.deepEqual(stoppedTimers, ['camera-poll'])
+})
+
+test('an old setup that returns no stop function is unmounted without error', async () => {
+  const host = fakeHost({
+    adapter: fluiddAdapter,
+    uiPluginFiles: { 'old.mjs': uiPluginModule({ id: 'old', setup: async function mountOnly () {} }) }
+  })
+  const switchboard = createSwitchboard(host)
+  await switchboard.start(PRINTER_URL)
+
+  assert.equal(switchboard.state.uiPlugins[0].status, 'running')
+  switchboard.stop()
+  assert.equal(switchboard.state.phase, 'idle')
+})
+
+test('each mount of an old setup file gets its own stop function, called once', async () => {
+  const mountNumbers = []
+  const stoppedMounts = []
+  const host = fakeHost({
+    adapter: fluiddAdapter,
+    uiPluginFiles: {
+      'old.mjs': uiPluginModule({
+        id: 'old',
+        setup: function numberedSetup () {
+          const mountNumber = mountNumbers.length + 1
+          mountNumbers.push(mountNumber)
+          return stoppedMounts.push.bind(stoppedMounts, mountNumber)
+        }
+      })
+    }
+  })
+  const switchboard = createSwitchboard(host)
+  await switchboard.start(PRINTER_URL)
+  switchboard.stop()
+  await switchboard.start(PRINTER_URL)
+  switchboard.stop()
+
+  assert.deepEqual(stoppedMounts, [1, 2])
+})
+
+test('an old setup file that already exports onUnmount runs it after the stop function', async () => {
+  const unmountSteps = []
+  const host = fakeHost({
+    adapter: fluiddAdapter,
+    uiPluginFiles: {
+      'half-moved.mjs': uiPluginModule({
+        id: 'half-moved',
+        setup: function returnStop () { return unmountSteps.push.bind(unmountSteps, 'stop') },
+        onUnmount: function recordUnmount () { unmountSteps.push('onUnmount') }
+      })
+    }
+  })
+  const switchboard = createSwitchboard(host)
+  await switchboard.start(PRINTER_URL)
+  switchboard.stop()
+  await nextTurn()
+
+  assert.deepEqual(unmountSteps, ['stop', 'onUnmount'])
+})

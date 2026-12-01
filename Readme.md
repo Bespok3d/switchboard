@@ -57,8 +57,7 @@ then, so its api calls from `onUnmount` are refused.
 
 Every mount runs the file again from its text, so state at the top of the file, like `timer` above,
 is fresh for every mount. Code at the top of the file runs again too: keep side effects, such as
-defining a custom element, in `onMount`. A file that exports the old `setup` instead of `onMount` is
-refused, with a note on how to move.
+defining a custom element, in `onMount`.
 
 A ui-plugin runs from its text, not from a file address: `import.meta.url` is not its file, and it
 can import only full URLs, never a file next to it. It reaches the printer with `moonrakerUrl` and

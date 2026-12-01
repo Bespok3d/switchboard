@@ -41,7 +41,7 @@ const UI_PLUGIN_PROBLEMS = [
   [{ id: 'cam', capabilities: 'camera' }, 'Its capabilities must be a list of lower-case words joined by dashes.'],
   [{ id: 'cam', uis: 'fluidd' }, 'Its uis must be a list of UI names.'],
   [{ id: 'cam', onMount: 'run' }, 'It has no onMount function.'],
-  [{ id: 'cam', onMount: undefined, setup: noMount }, 'It exports setup, which Switchboard no longer runs: rename it onMount, and move its stop function into onUnmount.'],
+  [{ id: 'cam', onMount: undefined, setup: 'run' }, 'It has no onMount function.'],
   [{ id: 'cam', onUnmount: 'later' }, 'Its onUnmount must be a function.'],
   [{ id: 'cam', title: 7 }, 'Its title must be text.'],
   [{ id: 'cam', settings: [{ key: 'fps', label: 'FPS', type: 'number', default: '30' }] }, 'Its settings must be a list of { key, label, type, default } with unique keys.'],

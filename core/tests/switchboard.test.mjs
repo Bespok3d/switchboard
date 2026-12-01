@@ -76,11 +76,11 @@ test('a file that fails to import or breaks the export rules is listed, and the 
   const switchboard = createSwitchboard(host)
   await switchboard.start(PRINTER_URL)
 
-  assert.deepEqual(log.ranIds, ['fine'])
+  assert.deepEqual(log.ranIds, ['old-setup', 'fine'])
   assert.deepEqual(switchboard.state.uiPlugins.map(uiPlugin => [uiPlugin.file, uiPlugin.status, uiPlugin.problem]), [
     ['a-syntax.mjs', 'invalid', 'It could not be loaded: Unexpected token'],
     ['b-no-mount.mjs', 'invalid', 'It has no onMount function.'],
-    ['c-old-setup.mjs', 'invalid', 'It exports setup, which Switchboard no longer runs: rename it onMount, and move its stop function into onUnmount.'],
+    ['c-old-setup.mjs', 'running', null],
     ['d-fine.mjs', 'running', null]
   ])
 })

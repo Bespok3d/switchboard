@@ -6,8 +6,7 @@
   called UI plugins.
 - A ui-plugin now exports `onMount(api)` instead of `setup(api)`, and an optional `onUnmount()`
   instead of the `stop` function `setup` returned. `onUnmount` runs once for every `onMount`, also
-  when `onMount` failed or was still running when the ui-plugin left the page. A file that still
-  exports `setup` is refused, with a note on how to move.
+  when `onMount` failed or was still running when the ui-plugin left the page.
 
 ## 0.1.0-pre.3
 

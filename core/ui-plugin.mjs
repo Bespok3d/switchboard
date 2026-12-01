@@ -12,7 +12,6 @@ const UI_PLUGIN_RULES = Object.freeze([
   { holds: hasKebabId, problem: 'Its id must be lower-case words joined by dashes.' },
   { holds: hasKebabCapabilities, problem: 'Its capabilities must be a list of lower-case words joined by dashes.' },
   { holds: hasUiList, problem: 'Its uis must be a list of UI names.' },
-  { holds: isNotSetupOnly, problem: 'It exports setup, which Switchboard no longer runs: rename it onMount, and move its stop function into onUnmount.' },
   { holds: hasOnMount, problem: 'It has no onMount function.' },
   { holds: hasOnUnmountFunction, problem: 'Its onUnmount must be a function.' },
   { holds: hasTextTitle, problem: 'Its title must be text.' },
@@ -32,18 +31,47 @@ export function describeUiPlugin (loadedFile, uiName) {
   if (problem) return invalidUiPlugin(loadedFile.file, problem)
   if (!uiPlugin.uis.includes(uiName)) return undefined
 
-  // Bound to the file's own export, so `this` in onMount and onUnmount is the object its author wrote.
   return Object.freeze({
     file: loadedFile.file,
     id: uiPlugin.id,
     title: uiPlugin.title ?? uiPlugin.id,
     capabilities: Object.freeze([...uiPlugin.capabilities]),
     settingsSchema: Object.freeze([...(uiPlugin.settings ?? [])]),
-    onMount: uiPlugin.onMount.bind(uiPlugin),
-    onUnmount: uiPlugin.onUnmount?.bind(uiPlugin),
+    ...lifecycleOf(uiPlugin),
     status: 'waiting',
     problem: null
   })
+}
+
+// Bound to the file's own export, so `this` in the hooks is the object its author wrote.
+function lifecycleOf (uiPlugin) {
+  if (isSetupOnly(uiPlugin)) return setupLifecycle(uiPlugin)
+  return {
+    onMount: uiPlugin.onMount.bind(uiPlugin),
+    onUnmount: uiPlugin.onUnmount?.bind(uiPlugin)
+  }
+}
+
+// A file written before onMount exports setup(api), which may return its stop function. It still
+// runs, so a user keeps an old ui-plugin working. Every mount describes the file again, so the
+// stop function kept here belongs to this mount alone. A half-moved file may already export
+// onUnmount: it runs after the stop function.
+function setupLifecycle (uiPlugin) {
+  const mountedSetup = { stop: undefined }
+  return {
+    onMount: mountWithSetup.bind(null, uiPlugin, mountedSetup),
+    onUnmount: unmountSetupMount.bind(null, uiPlugin, mountedSetup)
+  }
+}
+
+async function mountWithSetup (uiPlugin, mountedSetup, api) {
+  const stop = await uiPlugin.setup(api)
+  if (typeof stop === 'function') mountedSetup.stop = stop.bind(uiPlugin)
+}
+
+async function unmountSetupMount (uiPlugin, mountedSetup) {
+  await mountedSetup.stop?.()
+  await uiPlugin.onUnmount?.()
 }
 
 // The first file to claim an id keeps it, in file name order, so the outcome never depends on
@@ -93,13 +121,12 @@ function hasUiList (uiPlugin) {
   return Array.isArray(uiPlugin.uis) && uiPlugin.uis.every(uiName => typeof uiName === 'string')
 }
 
-// Files written for the old setup interface get told how to move, not just that onMount is missing.
-function isNotSetupOnly (uiPlugin) {
-  return uiPlugin.onMount !== undefined || uiPlugin.setup === undefined
+function isSetupOnly (uiPlugin) {
+  return uiPlugin.onMount === undefined && typeof uiPlugin.setup === 'function'
 }
 
 function hasOnMount (uiPlugin) {
-  return typeof uiPlugin.onMount === 'function'
+  return typeof uiPlugin.onMount === 'function' || isSetupOnly(uiPlugin)
 }
 
 function hasOnUnmountFunction (uiPlugin) {
