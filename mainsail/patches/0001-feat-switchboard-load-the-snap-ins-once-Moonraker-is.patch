@@ -1,0 +1,215 @@
+From ad230ed5d486ec4ecf3fffe5522fc010d8521b24 Mon Sep 17 00:00:00 2001
+From: Lucio <unlucio@gmail.com>
+Date: Tue, 1 Dec 2026 03:42:09 +0100
+Subject: [PATCH 1/3] feat(switchboard): load the snap-ins once Moonraker is
+ connected
+
+---
+ src/main.ts                        |  6 ++--
+ src/switchboard/index.ts           | 57 ++++++++++++++++++++++++++++++
+ src/switchboard/registry.ts        |  9 +++++
+ src/types/moonraker/DatabaseRPC.ts | 46 ++++++++++++++++++++++++
+ src/types/moonraker/PrinterRPC.ts  |  9 +++++
+ src/types/moonraker/index.ts       |  3 +-
+ 6 files changed, 127 insertions(+), 3 deletions(-)
+ create mode 100644 src/switchboard/index.ts
+ create mode 100644 src/switchboard/registry.ts
+ create mode 100644 src/types/moonraker/DatabaseRPC.ts
+
+diff --git a/src/main.ts b/src/main.ts
+index afe3dbc..54f3bde 100644
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -31,6 +31,7 @@ import { BarChart, LineChart, PieChart } from 'echarts/charts'
+ import { DatasetComponent, GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
+ 
+ import { defaultMode } from './store/variables'
++import { startSwitchboard } from './switchboard'
+ 
+ Vue.config.productionTip = false
+ 
+@@ -83,7 +84,7 @@ const initLoad = async () => {
+     if (store?.state?.instancesDB === 'moonraker') Vue.$socket.connect()
+ }
+ 
+-initLoad().then(() =>
++initLoad().then(() => {
+     new Vue({
+         vuetify,
+         router,
+@@ -91,4 +92,5 @@ initLoad().then(() =>
+         i18n,
+         render: (h) => h(App),
+     }).$mount('#app')
+-)
++    startSwitchboard()
++})
+diff --git a/src/switchboard/index.ts b/src/switchboard/index.ts
+new file mode 100644
+index 0000000..ae80f8c
+--- /dev/null
++++ b/src/switchboard/index.ts
+@@ -0,0 +1,57 @@
++// SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
++// SPDX-License-Identifier: GPL-3.0-only
++// Hands Mainsail's own socket, notices, printer state and components to the switchboard core,
++// and starts it once the Moonraker socket is connected.
++
++import Vue from 'vue'
++import { VCard, VCardText, VDivider, VSelect, VSubheader, VSwitch, VTextField } from 'vuetify/lib'
++import store from '@/store'
++import Panel from '@/components/ui/Panel.vue'
++import SettingsRow from '@/components/settings/SettingsRow.vue'
++import { createSwitchboard } from './core/index.mjs'
++import { switchboardRegistry } from './registry'
++
++const switchboard = createSwitchboard({
++    vue: Vue,
++    registry: switchboardRegistry,
++    connection: {
++        getItem: (namespace) => Vue.$socket.emitAndWait('server.database.get_item', { namespace }),
++        postItem: (namespace, key, value) =>
++            Vue.$socket.emitAndWait('server.database.post_item', { namespace, key, value }),
++        gcodeScript: (script) => Vue.$socket.emitAndWait('printer.gcode.script', { script }),
++    },
++    notify,
++    printerState: () => store.state.printer,
++    modulesUrl: new URL('/ui-modules/', window.location.origin).href,
++    frames: { tile: Panel },
++    parts: {
++        row: SettingsRow,
++        switch: VSwitch,
++        select: VSelect,
++        textField: VTextField,
++        divider: VDivider,
++        subheader: VSubheader,
++        card: VCard,
++        cardText: VCardText,
++    },
++})
++
++export const SwitchboardSettings = switchboard.settingsPage
++
++export function startSwitchboard() {
++    store.watch(
++        (state) => state.socket?.isConnected === true,
++        function startWhenConnected(isConnected) {
++            if (isConnected) switchboard.start()
++        },
++        { immediate: true }
++    )
++}
++
++function notify(message: string, kind: 'info' | 'error') {
++    if (kind === 'error') {
++        Vue.$toast.error(message)
++        return
++    }
++    Vue.$toast.info(message)
++}
+diff --git a/src/switchboard/registry.ts b/src/switchboard/registry.ts
+new file mode 100644
+index 0000000..d75dc25
+--- /dev/null
++++ b/src/switchboard/registry.ts
+@@ -0,0 +1,9 @@
++// SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
++// SPDX-License-Identifier: GPL-3.0-only
++// The tile registry on its own, so the dashboard and the gui getters can read it without
++// pulling in the store, the socket and the settings parts that start the switchboard.
++
++import Vue from 'vue'
++import { createTileRegistry, mainsailAdapter } from './core/index.mjs'
++
++export const switchboardRegistry = createTileRegistry(Vue, mainsailAdapter)
+diff --git a/src/types/moonraker/DatabaseRPC.ts b/src/types/moonraker/DatabaseRPC.ts
+new file mode 100644
+index 0000000..6d873fb
+--- /dev/null
++++ b/src/types/moonraker/DatabaseRPC.ts
+@@ -0,0 +1,46 @@
++/**
++ * Database RPC Interface
++ *
++ * These endpoints read and write the Moonraker database, which stores
++ * values by namespace and key.
++ *
++ * @see https://moonraker.readthedocs.io/en/latest/external_api/database/
++ */
++export interface DatabaseRPC {
++    /**
++     * Returns an item of a namespace.
++     * Without a key the whole namespace is returned.
++     */
++    'server.database.get_item': (params: {
++        /** The namespace of the item */
++        namespace: string
++        /** The key of the item, as a dotted string or a list of key parts */
++        key?: string | string[]
++    }) => Promise<{
++        /** The namespace of the item */
++        namespace: string
++        /** The key of the item, or null for the whole namespace */
++        key: string | string[] | null
++        /** The value stored under the key */
++        value: unknown
++    }>
++
++    /**
++     * Stores an item in a namespace, creating the namespace if it does not exist.
++     */
++    'server.database.post_item': (params: {
++        /** The namespace of the item */
++        namespace: string
++        /** The key of the item, as a dotted string or a list of key parts */
++        key: string | string[]
++        /** The value to store */
++        value: unknown
++    }) => Promise<{
++        /** The namespace of the item */
++        namespace: string
++        /** The key of the item */
++        key: string | string[]
++        /** The value stored under the key */
++        value: unknown
++    }>
++}
+diff --git a/src/types/moonraker/PrinterRPC.ts b/src/types/moonraker/PrinterRPC.ts
+index 59c8586..824c4f5 100644
+--- a/src/types/moonraker/PrinterRPC.ts
++++ b/src/types/moonraker/PrinterRPC.ts
+@@ -43,4 +43,13 @@ export interface PrinterRPC {
+         /** Current status of all queried objects */
+         status: Record<string, unknown>
+     }>
++
++    /**
++     * Runs a G-code script.
++     * The request returns once the script has completed.
++     */
++    'printer.gcode.script': (params: {
++        /** The G-code to run */
++        script: string
++    }) => Promise<string>
+ }
+diff --git a/src/types/moonraker/index.ts b/src/types/moonraker/index.ts
+index e4b3e67..3b5e415 100644
+--- a/src/types/moonraker/index.ts
++++ b/src/types/moonraker/index.ts
+@@ -29,11 +29,12 @@
+ import type { ServerRPC } from './ServerRPC'
+ import type { PrinterRPC } from './PrinterRPC'
+ import type { MachineRPC } from './MachineRPC'
++import type { DatabaseRPC } from './DatabaseRPC'
+ 
+ /**
+  * Combined Moonraker RPC Interface containing all method categories.
+  */
+-export interface MoonrakerRPCInterface extends ServerRPC, PrinterRPC, MachineRPC {}
++export interface MoonrakerRPCInterface extends ServerRPC, PrinterRPC, MachineRPC, DatabaseRPC {}
+ 
+ /**
+  * Union type of all available RPC method names.
+-- 
+2.54.0 (Apple Git-157)
+

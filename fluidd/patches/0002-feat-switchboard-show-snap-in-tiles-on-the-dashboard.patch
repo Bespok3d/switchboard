@@ -1,0 +1,105 @@
+From 72db43bbc940550ec54b1b68cc50df6834580e59 Mon Sep 17 00:00:00 2001
+From: Lucio <unlucio@gmail.com>
+Date: Tue, 1 Dec 2026 03:37:00 +0100
+Subject: [PATCH 2/3] feat(switchboard): show snap-in tiles on the dashboard
+
+Signed-off-by: Lucio <unlucio@gmail.com>
+---
+ src/store/layout/mutations.ts |  3 ++-
+ src/views/Dashboard.vue       | 30 ++++++++++++++++++++++++------
+ 2 files changed, 26 insertions(+), 7 deletions(-)
+
+diff --git a/src/store/layout/mutations.ts b/src/store/layout/mutations.ts
+index 534adb9..689b6ff 100644
+--- a/src/store/layout/mutations.ts
++++ b/src/store/layout/mutations.ts
+@@ -3,6 +3,7 @@ import type { MutationTree } from 'vuex'
+ import { createState } from './state'
+ import type { LayoutConfig, LayoutState, LayoutContainer } from './types'
+ import type { DiagnosticsCardContainer } from '../diagnostics/types'
++import { isSnapInTileId } from '@/switchboard/core/index.mjs'
+ 
+ export const mutations = {
+   /**
+@@ -51,7 +52,7 @@ export const mutations = {
+             const currentContainerComponents = currentLayout[containerKey] || []
+ 
+             currentLayout[containerKey] = [
+-              ...currentContainerComponents.filter(component => defaultComponentIds.includes(component.id)),
++              ...currentContainerComponents.filter(component => defaultComponentIds.includes(component.id) || isSnapInTileId(component.id)),
+               ...defaultContainerComponents.filter(component => !currentComponentIds.includes(component.id))
+             ]
+           }
+diff --git a/src/views/Dashboard.vue b/src/views/Dashboard.vue
+index a01c43f..138765a 100644
+--- a/src/views/Dashboard.vue
++++ b/src/views/Dashboard.vue
+@@ -18,7 +18,7 @@
+           >
+             <template v-for="c in container">
+               <component
+-                :is="c.id"
++                :is="tileComponent(c.id)"
+                 v-if="inLayout || (c.enabled && !filtered(c))"
+                 :key="c.id"
+                 :narrow="narrow"
+@@ -56,6 +56,8 @@ import RunoutSensorsCard from '@/components/widgets/runout-sensors/RunoutSensors
+ import BeaconCard from '@/components/widgets/beacon/BeaconCard.vue'
+ import AfcCard from '@/components/widgets/afc/AfcCard.vue'
+ import type Sortable from 'sortablejs'
++import { containersToSave, dashboardContainers, registeredTileIds, resolveTile } from '@/switchboard/core/index.mjs'
++import { switchboardRegistry } from '@/switchboard/registry'
+ 
+ @Component({
+   components: {
+@@ -82,6 +84,7 @@ import type Sortable from 'sortablejs'
+ })
+ export default class Dashboard extends Mixins(StateMixin) {
+   containers: Array<LayoutConfig[]> = []
++  placedContainers: Array<LayoutConfig[]> = []
+ 
+   mounted () {
+     this.onLayoutChange()
+@@ -199,19 +202,34 @@ export default class Dashboard extends Mixins(StateMixin) {
+       containers.push([])
+     }
+ 
+-    this.containers = containers.slice(0, 4)
++    this.placedContainers = containers.slice(0, 4)
++    this.containers = dashboardContainers(this.placedContainers, this.switchboardTileIds)
++  }
++
++  get switchboardTileIds (): string[] {
++    return registeredTileIds(switchboardRegistry)
++  }
++
++  @Watch('switchboardTileIds')
++  onSwitchboardTilesChange () {
++    this.onLayoutChange()
++  }
++
++  tileComponent (componentName: string) {
++    return resolveTile(switchboardRegistry, componentName, this.$options.components)
+   }
+ 
+   handleUpdateLayout () {
+     const name: string = this.$typedGetters['layout/getSpecificLayoutName']
++    const containers = containersToSave(this.containers, this.placedContainers, this.switchboardTileIds)
+ 
+     this.$typedDispatch('layout/onLayoutChange', {
+       name,
+       value: {
+-        container1: this.containers[0],
+-        container2: this.containers[1],
+-        container3: this.containers[2],
+-        container4: this.containers[3]
++        container1: containers[0],
++        container2: containers[1],
++        container3: containers[2],
++        container4: containers[3]
+       }
+     })
+   }
+-- 
+2.54.0 (Apple Git-157)
+

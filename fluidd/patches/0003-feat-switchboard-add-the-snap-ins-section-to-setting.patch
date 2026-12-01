@@ -1,0 +1,43 @@
+From 5206273aec3f843bfc671efda352f41f67fc2745 Mon Sep 17 00:00:00 2001
+From: Lucio <unlucio@gmail.com>
+Date: Tue, 1 Dec 2026 03:37:01 +0100
+Subject: [PATCH 3/3] feat(switchboard): add the snap-ins section to settings
+
+Signed-off-by: Lucio <unlucio@gmail.com>
+---
+ src/views/Settings.vue | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/src/views/Settings.vue b/src/views/Settings.vue
+index ff40e57..f368f52 100644
+--- a/src/views/Settings.vue
++++ b/src/views/Settings.vue
+@@ -26,6 +26,7 @@
+         <spoolman-settings v-if="supportsSpoolman" />
+         <version-settings v-if="supportsVersions" />
+         <firmware-settings v-if="supportsFirmware" />
++        <switchboard-settings />
+       </div>
+     </v-col>
+   </v-row>
+@@ -52,6 +53,7 @@ import TimelapseSettings from '@/components/settings/timelapse/TimelapseSettings
+ import SpoolmanSettings from '@/components/settings/SpoolmanSettings.vue'
+ import MmuSettings from '@/components/settings/MmuSettings.vue'
+ import WarningsSettings from '@/components/settings/WarningsSettings.vue'
++import { SwitchboardSettings } from '@/switchboard'
+ 
+ @Component({
+   components: {
+@@ -71,7 +73,8 @@ import WarningsSettings from '@/components/settings/WarningsSettings.vue'
+     ConsoleSettings,
+     FileBrowserSettings,
+     FileEditorSettings,
+-    WarningsSettings
++    WarningsSettings,
++    SwitchboardSettings
+   }
+ })
+ export default class Settings extends Mixins(StateMixin) {
+-- 
+2.54.0 (Apple Git-157)
+

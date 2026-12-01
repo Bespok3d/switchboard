@@ -1,0 +1,209 @@
+From b205644783ae230ccd87bd9e77f6b79b8452bc9c Mon Sep 17 00:00:00 2001
+From: Lucio <unlucio@gmail.com>
+Date: Tue, 1 Dec 2026 03:42:09 +0100
+Subject: [PATCH 2/3] feat(switchboard): show snap-in panels on the dashboard
+
+---
+ src/components/mixins/dashboard.ts            |  5 ++++
+ .../settings/Dashboard/Sortable.vue           | 13 ++++++--
+ src/pages/Dashboard.vue                       | 30 +++++++++++--------
+ src/store/gui/getters.ts                      |  4 +++
+ 4 files changed, 38 insertions(+), 14 deletions(-)
+
+diff --git a/src/components/mixins/dashboard.ts b/src/components/mixins/dashboard.ts
+index 7da3685..aac75b1 100644
+--- a/src/components/mixins/dashboard.ts
++++ b/src/components/mixins/dashboard.ts
+@@ -2,6 +2,8 @@ import Component from 'vue-class-component'
+ import BaseMixin from '@/components/mixins/base'
+ import { capitalize } from '@/plugins/helpers'
+ import { GuiMacrosStateMacrogroup } from '@/store/gui/macros/types'
++import { panelTitle } from '@/switchboard/core/index.mjs'
++import { switchboardRegistry } from '@/switchboard/registry'
+ import {
+     mdiArrowCollapseVertical,
+     mdiCodeTags,
+@@ -30,6 +32,9 @@ export default class DashboardMixin extends BaseMixin {
+     }
+ 
+     getPanelName(name: string) {
++        const snapInTitle = panelTitle(switchboardRegistry, name)
++        if (snapInTitle) return snapInTitle
++
+         if (name.startsWith('macrogroup_')) {
+             const groupId = name.split('_')[1] ?? ''
+             const group = this.macrogroups.find((group: GuiMacrosStateMacrogroup) => group.id === groupId)
+diff --git a/src/components/settings/Dashboard/Sortable.vue b/src/components/settings/Dashboard/Sortable.vue
+index d9487a0..0eda6f0 100644
+--- a/src/components/settings/Dashboard/Sortable.vue
++++ b/src/components/settings/Dashboard/Sortable.vue
+@@ -42,6 +42,8 @@ import { mdiInformation, mdiLock } from '@mdi/js'
+ import DashboardMixin from '@/components/mixins/dashboard'
+ import SettingsDashboardSortableItem from '@/components/settings/Dashboard/SortableItem.vue'
+ import { GuiStateLayoutoption } from '@/store/gui/types'
++import { panelsToSave } from '@/switchboard/core/index.mjs'
++import { switchboardRegistry } from '@/switchboard/registry'
+ 
+ @Component({
+     components: { SettingsDashboardSortableItem, draggable },
+@@ -73,7 +75,14 @@ export default class SettingsDashboardSortable extends Mixins(DashboardMixin) {
+     set layout(newVal: Array<GuiStateLayoutoption | undefined>) {
+         const filteredLayout = newVal.filter((element) => element !== undefined)
+ 
+-        this.$store.dispatch('gui/saveSetting', { name: `dashboard.${this.layoutname}`, value: filteredLayout })
++        this.$store.dispatch('gui/saveSetting', {
++            name: `dashboard.${this.layoutname}`,
++            value: panelsToSave(switchboardRegistry, filteredLayout, this.storedLayout),
++        })
++    }
++
++    get storedLayout(): GuiStateLayoutoption[] {
++        return (this.$store.state.gui.dashboard[this.layoutname] ?? []) as GuiStateLayoutoption[]
+     }
+ 
+     changeVisible(name: string, newVal: boolean) {
+@@ -84,7 +93,7 @@ export default class SettingsDashboardSortable extends Mixins(DashboardMixin) {
+         newLayout[index] = { ...newLayout[index], visible: newVal }
+         this.$store.dispatch('gui/saveSetting', {
+             name: `dashboard.${this.layoutname}`,
+-            value: newLayout,
++            value: panelsToSave(switchboardRegistry, newLayout, this.storedLayout),
+         })
+     }
+ }
+diff --git a/src/pages/Dashboard.vue b/src/pages/Dashboard.vue
+index 7327676..29b7334 100644
+--- a/src/pages/Dashboard.vue
++++ b/src/pages/Dashboard.vue
+@@ -2,10 +2,10 @@
+     <div>
+         <v-row v-if="isMobile">
+             <v-col>
+-                <status-panel />
++                <component :is="panelComponent('status-panel')" />
+                 <template v-for="component in mobileLayout">
+                     <component
+-                        :is="extractPanelName(component.name)"
++                        :is="panelComponent(extractPanelName(component.name))"
+                         :key="'dashboard-mobileLayout-' + component.name"
+                         :panel-id="extractPanelId(component.name)"></component>
+                 </template>
+@@ -13,10 +13,10 @@
+         </v-row>
+         <v-row v-else-if="isTablet">
+             <v-col class="col-6">
+-                <status-panel />
++                <component :is="panelComponent('status-panel')" />
+                 <template v-for="component in tabletLayout1">
+                     <component
+-                        :is="extractPanelName(component.name)"
++                        :is="panelComponent(extractPanelName(component.name))"
+                         :key="'dashboard-tabletLayout1-' + component.name"
+                         :panel-id="extractPanelId(component.name)"></component>
+                 </template>
+@@ -24,7 +24,7 @@
+             <v-col class="col-6">
+                 <template v-for="component in tabletLayout2">
+                     <component
+-                        :is="extractPanelName(component.name)"
++                        :is="panelComponent(extractPanelName(component.name))"
+                         :key="'dashboard-tabletLayout2-' + component.name"
+                         :panel-id="extractPanelId(component.name)"></component>
+                 </template>
+@@ -32,10 +32,10 @@
+         </v-row>
+         <v-row v-else-if="isDesktop">
+             <v-col class="col-5">
+-                <status-panel />
++                <component :is="panelComponent('status-panel')" />
+                 <template v-for="component in desktopLayout1">
+                     <component
+-                        :is="extractPanelName(component.name)"
++                        :is="panelComponent(extractPanelName(component.name))"
+                         :key="'dashboard-desktopLayout1-' + component.name"
+                         :panel-id="extractPanelId(component.name)"></component>
+                 </template>
+@@ -43,7 +43,7 @@
+             <v-col class="col-7">
+                 <template v-for="component in desktopLayout2">
+                     <component
+-                        :is="extractPanelName(component.name)"
++                        :is="panelComponent(extractPanelName(component.name))"
+                         :key="'dashboard-desktopLayout2-' + component.name"
+                         :panel-id="extractPanelId(component.name)"></component>
+                 </template>
+@@ -51,10 +51,10 @@
+         </v-row>
+         <v-row v-else-if="isWidescreen">
+             <v-col class="col-3">
+-                <status-panel />
++                <component :is="panelComponent('status-panel')" />
+                 <template v-for="component in widescreenLayout1">
+                     <component
+-                        :is="extractPanelName(component.name)"
++                        :is="panelComponent(extractPanelName(component.name))"
+                         :key="'dashboard-desktopLayout1-' + component.name"
+                         :panel-id="extractPanelId(component.name)"></component>
+                 </template>
+@@ -62,7 +62,7 @@
+             <v-col class="col-5">
+                 <template v-for="component in widescreenLayout2">
+                     <component
+-                        :is="extractPanelName(component.name)"
++                        :is="panelComponent(extractPanelName(component.name))"
+                         :key="'dashboard-desktopLayout2-' + component.name"
+                         :panel-id="extractPanelId(component.name)"></component>
+                 </template>
+@@ -70,7 +70,7 @@
+             <v-col class="col-4">
+                 <template v-for="component in widescreenLayout3">
+                     <component
+-                        :is="extractPanelName(component.name)"
++                        :is="panelComponent(extractPanelName(component.name))"
+                         :key="'dashboard-desktopLayout3-' + component.name"
+                         :panel-id="extractPanelId(component.name)"></component>
+                 </template>
+@@ -99,6 +99,8 @@ import StatusPanel from '@/components/panels/StatusPanel.vue'
+ import ToolheadControlPanel from '@/components/panels/ToolheadControlPanel.vue'
+ import TemperaturePanel from '@/components/panels/TemperaturePanel.vue'
+ import WebcamPanel from '@/components/panels/WebcamPanel.vue'
++import { resolveTile } from '@/switchboard/core/index.mjs'
++import { switchboardRegistry } from '@/switchboard/registry'
+ 
+ @Component({
+     components: {
+@@ -160,5 +162,9 @@ export default class PageDashboard extends Mixins(DashboardMixin) {
+     extractPanelId(name: string) {
+         return name.split('_')[1] ?? null
+     }
++
++    panelComponent(panelName: string) {
++        return resolveTile(switchboardRegistry, panelName, this.$options.components)
++    }
+ }
+ </script>
+diff --git a/src/store/gui/getters.ts b/src/store/gui/getters.ts
+index 2da2695..195dbfa 100644
+--- a/src/store/gui/getters.ts
++++ b/src/store/gui/getters.ts
+@@ -3,6 +3,8 @@ import { GuiState, GuiStateDashboard, GuiStateLayoutoption } from '@/store/gui/t
+ import { GuiMacrosStateMacrogroup } from '@/store/gui/macros/types'
+ import { allDashboardPanels, defaultTheme, themes } from '@/store/variables'
+ import { RootState, Theme } from '@/store/types'
++import { possiblePanelNames } from '@/switchboard/core/index.mjs'
++import { switchboardRegistry } from '@/switchboard/registry'
+ 
+ export const getters: GetterTree<GuiState, RootState> = {
+     theme: (state): string => {
+@@ -106,6 +108,8 @@ export const getters: GetterTree<GuiState, RootState> = {
+             allPanels = allPanels.filter((name) => name !== 'led-effects')
+         }
+ 
++        allPanels.push(...possiblePanelNames(switchboardRegistry))
++
+         return allPanels
+     },
+ 
+-- 
+2.54.0 (Apple Git-157)
+

@@ -1,0 +1,49 @@
+From 29eee600ebd122da1ae1e1cfcc9049eb966b7afb Mon Sep 17 00:00:00 2001
+From: Lucio <unlucio@gmail.com>
+Date: Tue, 1 Dec 2026 03:42:09 +0100
+Subject: [PATCH 3/3] feat(switchboard): add the snap-ins tab to settings
+
+---
+ src/components/TheSettingsMenu.vue | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/src/components/TheSettingsMenu.vue b/src/components/TheSettingsMenu.vue
+index dc07281..a967d25 100644
+--- a/src/components/TheSettingsMenu.vue
++++ b/src/components/TheSettingsMenu.vue
+@@ -101,10 +101,12 @@ import {
+     mdiDipSwitch,
+     mdiMenu,
+     mdiGrid,
++    mdiPuzzle,
+ } from '@mdi/js'
+ import SettingsMiscellaneousTab from '@/components/settings/SettingsMiscellaneousTab.vue'
+ import SettingsHeightmapTab from '@/components/settings/SettingsHeightmapTab.vue'
+ import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
++import { SwitchboardSettings } from '@/switchboard'
+ 
+ @Component({
+     components: {
+@@ -124,6 +126,7 @@ import { OverlayScrollbarsComponent } from 'overlayscrollbars-vue'
+         SettingsMiscellaneousTab,
+         SettingsNavigationTab,
+         SettingsHeightmapTab,
++        SettingsSwitchboardTab: SwitchboardSettings,
+     },
+ })
+ export default class TheSettingsMenu extends Mixins(BaseMixin) {
+@@ -207,6 +210,11 @@ export default class TheSettingsMenu extends Mixins(BaseMixin) {
+                 name: 'heightmap',
+                 title: this.$t('Settings.HeightmapTab.Heightmap'),
+             },
++            {
++                icon: mdiPuzzle,
++                name: 'switchboard',
++                title: 'Switchboard',
++            },
+         ]
+ 
+         if (this.moonrakerComponents.includes('timelapse')) {
+-- 
+2.54.0 (Apple Git-157)
+

@@ -1,0 +1,5 @@
+# The upstream releases the patch series are made for: UI, clone URL, release tag, commit of that tag.
+# scripts/build.sh and scripts/check.sh read this file. Moving to a new release means replacing that
+# UI's line and redoing the series on that tag.
+fluidd https://github.com/fluidd-core/fluidd.git v1.38.1 8823798fbd0e8dda5e1353b6beabef6024940717
+mainsail https://github.com/mainsail-crew/mainsail.git v2.19.0 5fb9e77fb9f4e60cf0725d9dc7f57cf7b84bbd70
