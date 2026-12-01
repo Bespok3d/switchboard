@@ -16,7 +16,11 @@ export function setSnapInConfig (board, snapInId, key, value) {
   return saveSetting(board, ['config', snapInId, key], value)
 }
 
+// A save that ends after a printer switch went to the old printer, so the page, which now shows
+// the new one, is left as it is.
 async function saveSetting (board, path, value) {
+  const loadNumber = board.state.loadNumber
   await board.host.connection.postItem(SETTINGS_NAMESPACE, path.join('.'), value)
+  if (board.state.loadNumber !== loadNumber) return
   board.state.settings = Object.freeze(withPathValue(board.state.settings, path, value))
 }

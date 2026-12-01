@@ -7,8 +7,6 @@ Subject: [PATCH] fix(switchboard): ask the printer for real past Moonraker's
 Snapmaker's Moonraker answers printer.objects.subscribe and printer.objects.list from another
 connection's cached reply, which never holds configfile.settings, so a second browser gets an
 empty Tune page. Each request now names one unknown object, new on every call.
-
-Signed-off-by: Lucio <unlucio@gmail.com>
 ---
  src/api/socketActions.ts               | 6 ++++--
  src/typings/moonraker.klippy_apis.d.ts | 2 +-

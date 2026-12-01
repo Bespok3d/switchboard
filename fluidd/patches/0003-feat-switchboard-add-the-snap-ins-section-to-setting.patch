@@ -3,7 +3,6 @@ From: Lucio <unlucio@gmail.com>
 Date: Tue, 1 Dec 2026 03:37:01 +0100
 Subject: [PATCH 3/3] feat(switchboard): add the snap-ins section to settings
 
-Signed-off-by: Lucio <unlucio@gmail.com>
 ---
  src/views/Settings.vue | 5 ++++-
  1 file changed, 4 insertions(+), 1 deletion(-)

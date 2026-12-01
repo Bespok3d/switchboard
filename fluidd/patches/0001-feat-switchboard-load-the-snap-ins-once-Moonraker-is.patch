@@ -1,15 +1,14 @@
-From 961a43f656680c23ab399a265ce7e02165f516ea Mon Sep 17 00:00:00 2001
+From fd8101cc441960af2ee993b3d8b5734824ff41f1 Mon Sep 17 00:00:00 2001
 From: Lucio <unlucio@gmail.com>
 Date: Tue, 1 Dec 2026 03:36:59 +0100
 Subject: [PATCH 1/3] feat(switchboard): load the snap-ins once Moonraker is
  ready
 
-Signed-off-by: Lucio <unlucio@gmail.com>
 ---
  src/main.ts                 |  2 ++
- src/switchboard/index.ts    | 57 +++++++++++++++++++++++++++++++++++++
+ src/switchboard/index.ts    | 61 +++++++++++++++++++++++++++++++++++++
  src/switchboard/registry.ts |  9 ++++++
- 3 files changed, 68 insertions(+)
+ 3 files changed, 72 insertions(+)
  create mode 100644 src/switchboard/index.ts
  create mode 100644 src/switchboard/registry.ts
 
@@ -32,14 +31,14 @@ index b907eeb..30e562e 100644
 +startSwitchboard()
 diff --git a/src/switchboard/index.ts b/src/switchboard/index.ts
 new file mode 100644
-index 0000000..35e7ea0
+index 0000000..371dd7c
 --- /dev/null
 +++ b/src/switchboard/index.ts
-@@ -0,0 +1,57 @@
+@@ -0,0 +1,61 @@
 +// SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 +// SPDX-License-Identifier: GPL-3.0-only
 +// Hands Fluidd's own socket, notices, printer state and components to the switchboard core,
-+// and starts it once the Moonraker socket is ready.
++// and starts it once the Moonraker socket is ready, with the snap-ins of the printer it talks to.
 +
 +import Vue from 'vue'
 +import { VCard, VCardText, VDivider, VSelect, VSubheader, VSwitch, VTextField } from 'vuetify/lib'
@@ -49,7 +48,7 @@ index 0000000..35e7ea0
 +import { isMoonrakerNotFoundError } from '@/util/is-socket-error'
 +import CollapsableCard from '@/components/common/CollapsableCard.vue'
 +import AppSetting from '@/components/ui/AppSetting.vue'
-+import { createSwitchboard } from './core/index.mjs'
++import { createSwitchboard, printerModulesUrl } from './core/index.mjs'
 +import { switchboardRegistry } from './registry'
 +
 +const INFO_TIMEOUT_MS = 2000
@@ -64,7 +63,6 @@ index 0000000..35e7ea0
 +  },
 +  notify,
 +  printerState: () => store.state.printer.printer,
-+  modulesUrl: new URL('/ui-modules/', window.location.origin).href,
 +  frames: { tile: CollapsableCard },
 +  parts: {
 +    row: AppSetting,
@@ -80,9 +78,14 @@ index 0000000..35e7ea0
 +
 +export const SwitchboardSettings = switchboard.settingsPage
 +
++// Fluidd's socket sends before it is ready, so the old printer's snap-ins are stopped as soon as
++// the printer address changes, before they can send anything to the new printer.
 +export function startSwitchboard () {
++  store.watch(state => state.config.apiUrl, function stopOnPrinterChange () {
++    switchboard.stop()
++  })
 +  store.watch(state => state.socket.status === 'ready', function startWhenReady (isReady) {
-+    if (isReady) switchboard.start()
++    if (isReady) switchboard.start(printerModulesUrl(store.state.config.apiUrl, window.location.href))
 +  }, { immediate: true })
 +}
 +
@@ -108,6 +111,3 @@ index 0000000..b8de8de
 +import { createTileRegistry, fluiddAdapter } from './core/index.mjs'
 +
 +export const switchboardRegistry = createTileRegistry(Vue, fluiddAdapter)
--- 
-2.54.0 (Apple Git-157)
-

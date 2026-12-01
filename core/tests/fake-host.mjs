@@ -48,26 +48,34 @@ export function fakeDatabase (namespaces = {}) {
   })
 }
 
-// `snapInFiles` maps a file name to its module, or to an Error the import throws.
-export function fakeHost ({ adapter, snapInFiles = {}, database = fakeDatabase(), printer = {} }) {
+// `snapInFiles` maps a file name to its module, or to an Error the import throws. They are the
+// files of the printer at MODULES_URL; `filesByPrinter` maps more printers' snap-in folder URLs to
+// their files, so a test switches between printers. `requests` lists every URL fetched or imported.
+export function fakeHost ({ adapter, snapInFiles = {}, filesByPrinter = {}, database = fakeDatabase(), printer = {} }) {
   const notices = []
+  const requests = []
+  const printers = { [MODULES_URL]: snapInFiles, ...filesByPrinter }
   return {
     vue: plainVue,
     registry: createTileRegistry(plainVue, adapter),
     connection: database,
     notify: function notify (message, kind) { notices.push({ message, kind }) },
     notices,
+    requests,
     printerState: () => printer,
-    modulesUrl: MODULES_URL,
     frames: { tile: 'frame' },
     parts: fakeParts,
-    fetch: async function fetchListing () {
-      const listing = Object.keys(snapInFiles).map(name => ({ name, type: 'file', mtime: 'Mon, 01 Dec 2026 10:00:00 GMT' }))
+    fetch: async function fetchListing (modulesUrl) {
+      requests.push(modulesUrl)
+      if (!Object.hasOwn(printers, modulesUrl)) return { status: 404, ok: false }
+      const listing = Object.keys(printers[modulesUrl]).map(name => ({ name, type: 'file', mtime: 'Mon, 01 Dec 2026 10:00:00 GMT' }))
       return { status: 200, ok: true, json: async () => listing }
     },
     importModule: async function importModule (moduleUrl) {
-      const file = decodeURIComponent(new URL(moduleUrl).pathname.split('/').pop())
-      const snapInFile = snapInFiles[file]
+      requests.push(moduleUrl)
+      const fileUrl = new URL(moduleUrl)
+      const file = decodeURIComponent(fileUrl.pathname.split('/').pop())
+      const snapInFile = printers[new URL('.', fileUrl).href]?.[file]
       if (snapInFile instanceof Error) throw snapInFile
       return snapInFile
     }

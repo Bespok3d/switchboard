@@ -8,7 +8,7 @@ import { uiTileName } from './tile-map.mjs'
 import { SETTING_KEY, isKebabName } from './snap-in.mjs'
 import { setSnapInConfig } from './settings-changes.mjs'
 import { configValue } from './settings-store.mjs'
-import { failSnapIn, hasFailed } from './board.mjs'
+import { failSnapIn, hasStopped } from './board.mjs'
 
 export function createSnapInApi (board, snapIn) {
   return Object.freeze({
@@ -25,10 +25,11 @@ export function createSnapInApi (board, snapIn) {
   })
 }
 
-// A failed snap-in was already cleared off the page, but its timers and handlers may still call
-// the api: whatever it tries to add, send or save is refused.
-function refuseWhenFailed (board, snapIn) {
-  if (hasFailed(board, snapIn)) throw stoppedError(snapIn)
+// A failed snap-in, or one of a printer the user switched away from, was already cleared off the
+// page, but its timers and handlers may still call the api: whatever it tries to add, send or save
+// is refused, so nothing reaches the printer in front of the user.
+function refuseWhenStopped (board, snapIn) {
+  if (hasStopped(board, snapIn)) throw stoppedError(snapIn)
 }
 
 function stoppedError (snapIn) {
@@ -36,17 +37,17 @@ function stoppedError (snapIn) {
 }
 
 function sendGcode (board, snapIn, script) {
-  if (hasFailed(board, snapIn)) return Promise.reject(stoppedError(snapIn))
+  if (hasStopped(board, snapIn)) return Promise.reject(stoppedError(snapIn))
   return board.host.connection.gcodeScript(script)
 }
 
 function notifyFromSnapIn (board, snapIn, message) {
-  if (hasFailed(board, snapIn)) return
+  if (hasStopped(board, snapIn)) return
   board.host.notify(`${snapIn.title}: ${message}`, 'info')
 }
 
 function addTile (board, snapIn, tile) {
-  refuseWhenFailed(board, snapIn)
+  refuseWhenStopped(board, snapIn)
   if (!isKebabName(tile?.name)) throw new Error('addTile needs a name of lower-case words joined by dashes.')
   if (typeof tile.title !== 'string') throw new Error(`addTile "${tile.name}" needs a title.`)
   if (!isComponent(tile.component)) throw new Error(`addTile "${tile.name}" needs a component.`)
@@ -65,7 +66,7 @@ function addTile (board, snapIn, tile) {
 // A patcher runs while the dashboard draws, so its failure is handled after the draw ends: the
 // snap-in is then dropped once, and the tile falls back to the UI's own.
 function patchTile (board, snapIn, sharedName, patcher) {
-  refuseWhenFailed(board, snapIn)
+  refuseWhenStopped(board, snapIn)
   if (typeof patcher !== 'function') throw new Error(`patchTile "${sharedName}" needs a patch function.`)
   registerPatcher(board.registry, {
     snapInId: snapIn.id,
@@ -76,7 +77,7 @@ function patchTile (board, snapIn, sharedName, patcher) {
 }
 
 function saveSettingValue (board, snapIn, key, value) {
-  if (hasFailed(board, snapIn)) return Promise.reject(stoppedError(snapIn))
+  if (hasStopped(board, snapIn)) return Promise.reject(stoppedError(snapIn))
   if (typeof key !== 'string' || !SETTING_KEY.test(key)) {
     return Promise.reject(new Error(`"${key}" is not a valid setting name.`))
   }

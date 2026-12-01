@@ -27,10 +27,13 @@ function byFileName (fileEntry, otherFileEntry) {
 }
 
 // The file's change time goes in the URL, so the browser fetches a snap-in again after an update
-// and keeps its cached copy otherwise.
-export function importModules (importFn, modulesUrl, entries) {
+// and keeps its cached copy otherwise. The load number goes in too: the browser keeps one module
+// per URL, and a printer switched back to must run each snap-in file again, with nothing kept from
+// its last visit.
+export function importModules (importFn, modulesUrl, entries, loadNumber) {
   return Promise.all(entries.map(async function importEntry (entry) {
-    const moduleUrl = new URL(`${encodeURIComponent(entry.name)}?v=${encodeURIComponent(entry.mtime)}`, modulesUrl).href
+    const query = `v=${encodeURIComponent(entry.mtime)}&load=${loadNumber}`
+    const moduleUrl = new URL(`${encodeURIComponent(entry.name)}?${query}`, modulesUrl).href
     try {
       return { file: entry.name, module: await importFn(moduleUrl) }
     } catch (error) {

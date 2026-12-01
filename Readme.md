@@ -6,15 +6,22 @@ Switchboard is the missing link between Mainsail and Fluidd. You take care of yo
 
 Fluidd and Mainsail have no plugin system. Switchboard adds one, the same in both: a small patch
 series puts a loader in each UI, and the loader runs every snap-in file it finds in the
-`/ui-modules/` folder of the UI's own web server. One snap-in file works in both UIs.
+`/ui-modules/` folder of the web server of the printer the UI is connected to. One snap-in file
+works in both UIs.
 
-The web server must list that folder as JSON. With nginx:
+When the user switches to another printer in the UI, every snap-in of the first printer leaves the
+page, and the new printer's snap-ins load from that printer's own `/ui-modules/` folder, with its own
+settings. The page shows what a direct connection to that printer would show.
+
+The web server must list that folder as JSON. A page served by one printer reads another printer's
+folder when the user switches to it, so the folder also needs a CORS header. With nginx:
 
 ```nginx
 location /ui-modules/ {
     alias /path/to/ui-modules/;
     autoindex on;
     autoindex_format json;
+    add_header Access-Control-Allow-Origin * always;
 }
 ```
 
@@ -37,9 +44,17 @@ export default {
   ],
   setup (api) {
     api.addTile({ name: 'hello', title: 'Hello', component: HelloComponent })
+    const timer = setInterval(checkCamera, 5000)
+    return function stop () { clearInterval(timer) } // optional
   }
 }
 ```
+
+`setup` may return a `stop` function. Switchboard calls it when the snap-in leaves the page: when the
+user switches to another printer, or when the snap-in fails. It must clear the snap-in's timers,
+listeners and requests. After a switch back, the snap-in file is imported again, so code at the top
+of the file runs again: keep side effects, such as defining a custom element, in `setup`. Files the
+snap-in imports itself are not imported again, so they must keep no state of their own.
 
 Its `setup` gets an `api`, the same in both UIs:
 
@@ -58,9 +73,10 @@ Shared tile names: `status`, `toolhead`, `extruder`, `macros`, `temperature`, `c
 expert mode's macro group panels are not patched. In Fluidd, `extruder` is the Toolhead card, which
 holds the extruder controls there.
 
-A snap-in that throws, in `setup` or in a patch, is stopped for this page and the others still run.
-Its tiles and patches are removed. Its later `addTile`, `gcode` and `settings.set` calls are refused,
-and its later notices are dropped.
+A snap-in that throws, in `setup` or in a patch, is stopped and the others still run. Its tiles and
+patches are removed. A stopped snap-in, and every snap-in of a printer the user switched away from,
+has its later `addTile`, `patchTile`, `gcode` and `settings.set` calls refused, and its later notices
+dropped, so nothing reaches the printer in front of the user.
 
 Settings rules: `type` is `boolean`, `string` or `number`; `default` has that type; `key` starts with
 a letter and holds only letters, digits, `_` and `-`; each key is used once.

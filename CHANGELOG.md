@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.0-pre.3
+
+- Switching to another printer inside Fluidd or Mainsail now shows that printer's own snap-ins,
+  tiles and settings. Before, the first printer's snap-ins stayed on the page and could still send
+  G-code, now to the new printer.
+- A snap-in's `setup` may return a `stop` function, called when the snap-in leaves the page.
+- A printer's `/ui-modules/` folder needs a CORS header, so a page served by another printer can
+  load its snap-ins after a switch.
+
 ## 0.1.0-pre.2
 
 - A snap-in can change Mainsail's Extruder panel, under the shared tile name `extruder`. In Fluidd

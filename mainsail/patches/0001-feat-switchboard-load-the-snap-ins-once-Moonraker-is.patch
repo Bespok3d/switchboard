@@ -1,17 +1,17 @@
-From ad230ed5d486ec4ecf3fffe5522fc010d8521b24 Mon Sep 17 00:00:00 2001
+From 3b1cbac62a063bb105a06dd9789752aefa066375 Mon Sep 17 00:00:00 2001
 From: Lucio <unlucio@gmail.com>
 Date: Tue, 1 Dec 2026 03:42:09 +0100
 Subject: [PATCH 1/3] feat(switchboard): load the snap-ins once Moonraker is
  connected
 
 ---
- src/main.ts                        |  6 ++--
- src/switchboard/index.ts           | 57 ++++++++++++++++++++++++++++++
- src/switchboard/registry.ts        |  9 +++++
- src/types/moonraker/DatabaseRPC.ts | 46 ++++++++++++++++++++++++
- src/types/moonraker/PrinterRPC.ts  |  9 +++++
+ src/main.ts                        |  6 ++-
+ src/switchboard/index.ts           | 69 ++++++++++++++++++++++++++++++
+ src/switchboard/registry.ts        |  9 ++++
+ src/types/moonraker/DatabaseRPC.ts | 46 ++++++++++++++++++++
+ src/types/moonraker/PrinterRPC.ts  |  9 ++++
  src/types/moonraker/index.ts       |  3 +-
- 6 files changed, 127 insertions(+), 3 deletions(-)
+ 6 files changed, 139 insertions(+), 3 deletions(-)
  create mode 100644 src/switchboard/index.ts
  create mode 100644 src/switchboard/registry.ts
  create mode 100644 src/types/moonraker/DatabaseRPC.ts
@@ -46,21 +46,21 @@ index afe3dbc..54f3bde 100644
 +})
 diff --git a/src/switchboard/index.ts b/src/switchboard/index.ts
 new file mode 100644
-index 0000000..ae80f8c
+index 0000000..2a1b50d
 --- /dev/null
 +++ b/src/switchboard/index.ts
-@@ -0,0 +1,57 @@
+@@ -0,0 +1,69 @@
 +// SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 +// SPDX-License-Identifier: GPL-3.0-only
 +// Hands Mainsail's own socket, notices, printer state and components to the switchboard core,
-+// and starts it once the Moonraker socket is connected.
++// and starts it once the Moonraker socket is connected, with the snap-ins of the printer it talks to.
 +
 +import Vue from 'vue'
 +import { VCard, VCardText, VDivider, VSelect, VSubheader, VSwitch, VTextField } from 'vuetify/lib'
 +import store from '@/store'
 +import Panel from '@/components/ui/Panel.vue'
 +import SettingsRow from '@/components/settings/SettingsRow.vue'
-+import { createSwitchboard } from './core/index.mjs'
++import { createSwitchboard, printerModulesUrl } from './core/index.mjs'
 +import { switchboardRegistry } from './registry'
 +
 +const switchboard = createSwitchboard({
@@ -74,7 +74,6 @@ index 0000000..ae80f8c
 +    },
 +    notify,
 +    printerState: () => store.state.printer,
-+    modulesUrl: new URL('/ui-modules/', window.location.origin).href,
 +    frames: { tile: Panel },
 +    parts: {
 +        row: SettingsRow,
@@ -90,14 +89,27 @@ index 0000000..ae80f8c
 +
 +export const SwitchboardSettings = switchboard.settingsPage
 +
++// The old printer's snap-ins are stopped as soon as the printer address changes, before the socket
++// to the new printer opens, so none of them can send anything to it.
 +export function startSwitchboard() {
++    store.watch(
++        (state) => `${state.socket?.hostname}:${state.socket?.port}${state.socket?.path}`,
++        function stopOnPrinterChange() {
++            switchboard.stop()
++        }
++    )
 +    store.watch(
 +        (state) => state.socket?.isConnected === true,
 +        function startWhenConnected(isConnected) {
-+            if (isConnected) switchboard.start()
++            if (isConnected) switchboard.start(connectedPrinterModulesUrl())
 +        },
 +        { immediate: true }
 +    )
++}
++
++function connectedPrinterModulesUrl() {
++    const printerUrl = `${window.location.protocol}//${store.state.socket?.hostname}:${store.state.socket?.port}`
++    return printerModulesUrl(printerUrl, window.location.href)
 +}
 +
 +function notify(message: string, kind: 'info' | 'error') {
@@ -210,6 +222,3 @@ index e4b3e67..3b5e415 100644
  
  /**
   * Union type of all available RPC method names.
--- 
-2.54.0 (Apple Git-157)
-

@@ -81,8 +81,8 @@ test('only .mjs files of the folder listing are loaded, sorted by name, with a c
   assert.deepEqual(files, [{ name: 'a b.mjs', mtime: 'Mon' }, { name: 'b.mjs', mtime: 'Tue' }])
 
   const askedUrls = []
-  await importModules(async function recordUrl (moduleUrl) { askedUrls.push(moduleUrl); return {} }, MODULES_URL, files)
-  assert.deepEqual(askedUrls, [`${MODULES_URL}a%20b.mjs?v=Mon`, `${MODULES_URL}b.mjs?v=Tue`])
+  await importModules(async function recordUrl (moduleUrl) { askedUrls.push(moduleUrl); return {} }, MODULES_URL, files, 3)
+  assert.deepEqual(askedUrls, [`${MODULES_URL}a%20b.mjs?v=Mon&load=3`, `${MODULES_URL}b.mjs?v=Tue&load=3`])
 })
 
 test('a folder listing that is not a list is an error', async () => {

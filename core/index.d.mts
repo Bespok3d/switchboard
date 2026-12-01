@@ -42,7 +42,6 @@ export interface SwitchboardHost {
   }
   notify (message: string, kind: 'info' | 'error'): void
   printerState (): unknown
-  modulesUrl: string
   frames: { tile: unknown }
   parts: {
     row: unknown
@@ -60,7 +59,9 @@ export interface SwitchboardHost {
 
 export interface Switchboard {
   readonly state: { phase: 'idle' | 'loading' | 'ready' | 'failed' }
-  start (): Promise<void>
+  start (modulesUrl: string): Promise<void>
+  /** Call on every printer change: printers on the page's own host share one snap-in folder URL. */
+  stop (): void
   readonly settingsPage: object
 }
 
@@ -78,5 +79,6 @@ export function possiblePanelNames (registry: TileRegistry): string[]
 export function panelTitle (registry: TileRegistry, panelName: string): string | undefined
 export function panelsToSave (registry: TileRegistry, shownPanels: PanelEntry[], storedPanels: PanelEntry[] | undefined): PanelEntry[]
 export function createSwitchboard (host: SwitchboardHost): Switchboard
+export function printerModulesUrl (moonrakerUrl: string, pageUrl: string): string
 export function uncachedObjects<Objects extends Record<string, string[] | null>> (objects: Objects): Objects & Record<string, string[] | null>
 export function uncachedListParams (): Record<string, null>

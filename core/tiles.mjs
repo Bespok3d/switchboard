@@ -36,6 +36,13 @@ export function dropSnapIn (registry, snapInId) {
   registry.state.patchers = registry.state.patchers.filter(entry => entry.snapInId !== snapInId)
 }
 
+// A printer switch takes every snap-in off the page, with the patched copies of the UI's own tiles.
+export function dropAllSnapIns (registry) {
+  registry.state.tiles = []
+  registry.state.patchers = []
+  registry.patchedByName.clear()
+}
+
 export function registeredTileIds (registry) {
   return registry.state.tiles.map(entry => entry.componentName)
 }

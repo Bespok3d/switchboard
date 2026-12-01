@@ -3,7 +3,6 @@ From: Lucio <unlucio@gmail.com>
 Date: Tue, 1 Dec 2026 03:37:00 +0100
 Subject: [PATCH 2/3] feat(switchboard): show snap-in tiles on the dashboard
 
-Signed-off-by: Lucio <unlucio@gmail.com>
 ---
  src/store/layout/mutations.ts |  3 ++-
  src/views/Dashboard.vue       | 30 ++++++++++++++++++++++++------
