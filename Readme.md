@@ -25,6 +25,13 @@ location /ui-modules/ {
 }
 ```
 
+The folder sits at the root of the web server that passes the UI's requests on to Moonraker.
+Moonraker has no path of its own, so when the UI's Moonraker address holds a path, the address goes
+through that web server or a proxy, and the folder is found under that path. Without a path, the
+page's own printer uses the page's address, another printer reached on Moonraker's port (7125 or
+7130) is taken to serve its web UI on the default web port, and any other port is taken to be its
+web server.
+
 - `core/` is the loader and the api, plain JavaScript, with its tests in `core/tests/`.
 - `fluidd/patches/` and `mainsail/patches/` are the patch series, one per UI.
 - `UPSTREAM` pins the release each series is made for.

@@ -1,4 +1,4 @@
-From 3b1cbac62a063bb105a06dd9789752aefa066375 Mon Sep 17 00:00:00 2001
+From c954ed60338450ab0e6a2b216af3075ce82d63ef Mon Sep 17 00:00:00 2001
 From: Lucio <unlucio@gmail.com>
 Date: Tue, 1 Dec 2026 03:42:09 +0100
 Subject: [PATCH 1/3] feat(switchboard): load the snap-ins once Moonraker is
@@ -6,12 +6,12 @@ Subject: [PATCH 1/3] feat(switchboard): load the snap-ins once Moonraker is
 
 ---
  src/main.ts                        |  6 ++-
- src/switchboard/index.ts           | 69 ++++++++++++++++++++++++++++++
+ src/switchboard/index.ts           | 68 ++++++++++++++++++++++++++++++
  src/switchboard/registry.ts        |  9 ++++
  src/types/moonraker/DatabaseRPC.ts | 46 ++++++++++++++++++++
  src/types/moonraker/PrinterRPC.ts  |  9 ++++
  src/types/moonraker/index.ts       |  3 +-
- 6 files changed, 139 insertions(+), 3 deletions(-)
+ 6 files changed, 138 insertions(+), 3 deletions(-)
  create mode 100644 src/switchboard/index.ts
  create mode 100644 src/switchboard/registry.ts
  create mode 100644 src/types/moonraker/DatabaseRPC.ts
@@ -46,10 +46,10 @@ index afe3dbc..54f3bde 100644
 +})
 diff --git a/src/switchboard/index.ts b/src/switchboard/index.ts
 new file mode 100644
-index 0000000..2a1b50d
+index 0000000..effbfd4
 --- /dev/null
 +++ b/src/switchboard/index.ts
-@@ -0,0 +1,69 @@
+@@ -0,0 +1,68 @@
 +// SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 +// SPDX-License-Identifier: GPL-3.0-only
 +// Hands Mainsail's own socket, notices, printer state and components to the switchboard core,
@@ -108,8 +108,7 @@ index 0000000..2a1b50d
 +}
 +
 +function connectedPrinterModulesUrl() {
-+    const printerUrl = `${window.location.protocol}//${store.state.socket?.hostname}:${store.state.socket?.port}`
-+    return printerModulesUrl(printerUrl, window.location.href)
++    return printerModulesUrl(store.getters['socket/getUrl'], window.location.href)
 +}
 +
 +function notify(message: string, kind: 'info' | 'error') {

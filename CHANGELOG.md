@@ -8,6 +8,8 @@
 - A snap-in's `setup` may return a `stop` function, called when the snap-in leaves the page.
 - A printer's `/ui-modules/` folder needs a CORS header, so a page served by another printer can
   load its snap-ins after a switch.
+- Snap-ins now load for a printer behind a proxy path. Before, the path was dropped and the
+  snap-ins were looked for in the wrong place.
 
 ## 0.1.0-pre.2
 
