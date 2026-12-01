@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-pre.1
+
+- Fluidd and Mainsail now always get the full printer settings when a second browser opens them.
+  Snapmaker's Moonraker used to answer a later browser from another browser's saved reply, which
+  left out the settings: Fluidd's Tune page came up empty, and Mainsail lost its Extruder panel or
+  stayed on its loading screen.
+
 ## 0.1.0-pre
 
 - First version. Fluidd 1.38.1 and Mainsail 2.19.0 load snap-ins from the `/ui-modules/` folder

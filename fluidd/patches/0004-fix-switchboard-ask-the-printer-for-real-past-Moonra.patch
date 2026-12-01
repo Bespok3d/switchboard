@@ -1,0 +1,63 @@
+From a656bd831f13e2f83c7f0e7fb2ab55ef28f95870 Mon Sep 17 00:00:00 2001
+From: Lucio <unlucio@gmail.com>
+Date: Tue, 1 Dec 2026 04:34:41 +0100
+Subject: [PATCH] fix(switchboard): ask the printer for real past Moonraker's
+ shared cache
+
+Snapmaker's Moonraker answers printer.objects.subscribe and printer.objects.list from another
+connection's cached reply, which never holds configfile.settings, so a second browser gets an
+empty Tune page. Each request now names one unknown object, new on every call.
+
+Signed-off-by: Lucio <unlucio@gmail.com>
+---
+ src/api/socketActions.ts               | 6 ++++--
+ src/typings/moonraker.klippy_apis.d.ts | 2 +-
+ 2 files changed, 5 insertions(+), 3 deletions(-)
+
+diff --git a/src/api/socketActions.ts b/src/api/socketActions.ts
+index 7b6657a..eb59f63 100644
+--- a/src/api/socketActions.ts
++++ b/src/api/socketActions.ts
+@@ -2,6 +2,7 @@ import Vue from 'vue'
+ import { Globals, Waits } from '@/globals'
+ import type { EmitOptions, RequestOptions } from '@/plugins/socketClient'
+ import { consola } from 'consola'
++import { uncachedListParams, uncachedObjects } from '@/switchboard/core/index.mjs'
+ 
+ const baseEmit = async <
+   M extends Moonraker.Method,
+@@ -348,7 +349,8 @@ export const SocketActions = {
+     return baseEmit(
+       'printer.objects.list', {
+         dispatch: 'printer/onPrinterObjectsList',
+-        ...options
++        ...options,
++        params: uncachedListParams()
+       }
+     )
+   },
+@@ -359,7 +361,7 @@ export const SocketActions = {
+         dispatch: 'printer/onPrinterObjectsSubscribe',
+         ...options,
+         params: {
+-          objects
++          objects: uncachedObjects(objects)
+         }
+       }
+     )
+diff --git a/src/typings/moonraker.klippy_apis.d.ts b/src/typings/moonraker.klippy_apis.d.ts
+index 23ca501..cb99c06 100644
+--- a/src/typings/moonraker.klippy_apis.d.ts
++++ b/src/typings/moonraker.klippy_apis.d.ts
+@@ -56,7 +56,7 @@ declare namespace Moonraker {
+       result: KlippyApis.QueryEndstopsStatusResponse
+     },
+     'printer.objects.list': {
+-      params: undefined,
++      params: Record<string, null> | undefined,
+       result: KlippyApis.ObjectsListResponse
+     },
+     'printer.objects.subscribe': {
+-- 
+2.54.0 (Apple Git-157)
+

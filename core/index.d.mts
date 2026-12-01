@@ -78,3 +78,5 @@ export function possiblePanelNames (registry: TileRegistry): string[]
 export function panelTitle (registry: TileRegistry, panelName: string): string | undefined
 export function panelsToSave (registry: TileRegistry, shownPanels: PanelEntry[], storedPanels: PanelEntry[] | undefined): PanelEntry[]
 export function createSwitchboard (host: SwitchboardHost): Switchboard
+export function uncachedObjects<Objects extends Record<string, string[] | null>> (objects: Objects): Objects & Record<string, string[] | null>
+export function uncachedListParams (): Record<string, null>

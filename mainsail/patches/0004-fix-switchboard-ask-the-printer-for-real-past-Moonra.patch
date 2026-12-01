@@ -1,0 +1,121 @@
+From b5efe93b9af6df874ad9a8dab92748e0fce31bd0 Mon Sep 17 00:00:00 2001
+From: Lucio <unlucio@gmail.com>
+Date: Tue, 1 Dec 2026 04:35:20 +0100
+Subject: [PATCH] fix(switchboard): ask the printer for real past Moonraker's
+ shared cache
+
+Snapmaker's Moonraker answers printer.objects.subscribe, .query and .list from another
+connection's cached reply, which never holds configfile.settings, so a second browser loses the
+Extruder panel or stays on the loading screen. Each request now names one unknown object, new on
+every call.
+---
+ src/store/farm/printer/actions.ts |  4 +++-
+ src/store/printer/actions.ts      | 21 +++++++++++++++++----
+ src/types/moonraker/PrinterRPC.ts |  2 +-
+ 3 files changed, 21 insertions(+), 6 deletions(-)
+
+diff --git a/src/store/farm/printer/actions.ts b/src/store/farm/printer/actions.ts
+index 5cd4170..52077ad 100644
+--- a/src/store/farm/printer/actions.ts
++++ b/src/store/farm/printer/actions.ts
+@@ -1,6 +1,7 @@
+ import { ActionTree } from 'vuex'
+ import { FarmPrinterState } from '@/store/farm/printer/types'
+ import { RootState } from '@/store/types'
++import { uncachedListParams, uncachedObjects } from '@/switchboard/core/index.mjs'
+ 
+ export const actions: ActionTree<FarmPrinterState, RootState> = {
+     reset({ commit }) {
+@@ -136,6 +137,7 @@ export const actions: ActionTree<FarmPrinterState, RootState> = {
+         if (state.server.klippy_connected) {
+             dispatch('sendObj', {
+                 method: 'printer.objects.list',
++                params: uncachedListParams(),
+                 action: 'getObjectsList',
+             })
+         }
+@@ -181,7 +183,7 @@ export const actions: ActionTree<FarmPrinterState, RootState> = {
+         if (Object.keys(subscripts).length > 0)
+             dispatch('sendObj', {
+                 method: 'printer.objects.subscribe',
+-                params: { objects: subscripts },
++                params: { objects: uncachedObjects(subscripts) },
+                 action: 'getData',
+             })
+     },
+diff --git a/src/store/printer/actions.ts b/src/store/printer/actions.ts
+index cbcf069..9642763 100644
+--- a/src/store/printer/actions.ts
++++ b/src/store/printer/actions.ts
+@@ -2,6 +2,7 @@ import Vue from 'vue'
+ import { ActionTree } from 'vuex'
+ import { PrinterState } from '@/store/printer/types'
+ import { RootState } from '@/store/types'
++import { uncachedListParams, uncachedObjects } from '@/switchboard/core/index.mjs'
+ 
+ export const actions: ActionTree<PrinterState, RootState> = {
+     reset({ commit }) {
+@@ -46,7 +47,7 @@ export const actions: ActionTree<PrinterState, RootState> = {
+     },
+ 
+     async initSubscripts({ dispatch }) {
+-        const payload = await Vue.$socket.emitAndWait('printer.objects.list')
++        const payload = await Vue.$socket.emitAndWait('printer.objects.list', uncachedListParams())
+ 
+         let subscripts = {}
+         const blocklist = ['menu']
+@@ -58,7 +59,11 @@ export const actions: ActionTree<PrinterState, RootState> = {
+         })
+ 
+         if (Object.keys(subscripts).length > 0) {
+-            const result = await Vue.$socket.emitAndWait('printer.objects.subscribe', { objects: subscripts }, {})
++            const result = await Vue.$socket.emitAndWait(
++                'printer.objects.subscribe',
++                { objects: uncachedObjects(subscripts) },
++                {}
++            )
+ 
+             // reset screws_tilt_adjust if it exists
+             if ('screws_tilt_adjust' in result.status) {
+@@ -132,7 +137,11 @@ export const actions: ActionTree<PrinterState, RootState> = {
+     },
+ 
+     async initGcodes({ commit }) {
+-        const gcodes = await Vue.$socket.emitAndWait('printer.objects.query', { objects: { gcode: ['commands'] } }, {})
++        const gcodes = await Vue.$socket.emitAndWait(
++            'printer.objects.query',
++            { objects: uncachedObjects({ gcode: ['commands'] }) },
++            {}
++        )
+ 
+         commit('setData', gcodes.status)
+     },
+@@ -145,7 +154,11 @@ export const actions: ActionTree<PrinterState, RootState> = {
+             reInitList[extruderName] = ['can_extrude']
+         })
+ 
+-        const result = await Vue.$socket.emitAndWait('printer.objects.query', { objects: reInitList }, {})
++        const result = await Vue.$socket.emitAndWait(
++            'printer.objects.query',
++            { objects: uncachedObjects(reInitList) },
++            {}
++        )
+         dispatch('getData', result.status)
+     },
+ 
+diff --git a/src/types/moonraker/PrinterRPC.ts b/src/types/moonraker/PrinterRPC.ts
+index 824c4f5..7c354d0 100644
+--- a/src/types/moonraker/PrinterRPC.ts
++++ b/src/types/moonraker/PrinterRPC.ts
+@@ -10,7 +10,7 @@ export interface PrinterRPC {
+     /**
+      * Returns a list of all available printer objects.
+      */
+-    'printer.objects.list': () => Promise<{
++    'printer.objects.list': (params?: Record<string, null>) => Promise<{
+         /** Array of available printer object names */
+         objects: string[]
+     }>
+-- 
+2.54.0 (Apple Git-157)
+

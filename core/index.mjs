@@ -15,6 +15,7 @@ export { createTileRegistry, isSnapInTileId, registeredTileIds, resolveTile } fr
 export { sharedTileNames } from './tile-map.mjs'
 export { fluiddAdapter, containersToSave, dashboardContainers } from './adapters/fluidd.mjs'
 export { mainsailAdapter, panelTitle, panelsToSave, possiblePanelNames } from './adapters/mainsail.mjs'
+export { uncachedListParams, uncachedObjects } from './uncached-request.mjs'
 
 export function createSwitchboard (host) {
   const board = createBoard(host)
