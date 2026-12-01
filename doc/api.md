@@ -82,8 +82,10 @@ It throws:
 The printer state the UI already keeps. It is read each time, so it is always the current one.
 
 It holds every Klipper object of the printer by its name, as Moonraker reports it, such as
-`api.printer.print_stats.state` or `api.printer.extruder.temperature`. Neither UI follows `menu`
-objects, and Fluidd also skips every object with `menu` anywhere in its name.
+`api.printer.print_stats.state` or `api.printer.extruder.temperature`. Klipper's own docs list
+every object and field; `print_stats.state` is one of `standby`, `printing`, `paused`, `complete`,
+`cancelled` and `error`. Neither UI follows `menu` objects, and Fluidd also skips every object
+with `menu` anywhere in its name.
 
 An object the printer has not reported yet is missing in Mainsail. Fluidd starts some objects with
 stand-in values instead: `webhooks.state` is `'shutdown'` and `toolhead.position` is `[0, 0, 0]`
@@ -129,8 +131,8 @@ stop function, so a request still open ends when the UI plugin leaves the page. 
 Sends G-code through the UI's own connection, such as `gcode('G28')`. It returns a promise:
 
 - It resolves with Moonraker's answer, `'ok'`, once Klipper has run the script.
-- It rejects with Moonraker's error, `{ code, message }`, when Klipper refuses the script, for
-  example an unknown command.
+- It rejects with Moonraker's error, `{ code, message }`, when the script fails in Klipper, for
+  example an unknown command or a homing error.
 - It rejects with the UI's own error, or with none, when the UI is not connected to the printer.
 
 ## notify(message)

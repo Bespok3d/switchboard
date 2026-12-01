@@ -7,7 +7,11 @@ UIs, loads it and gives it one `api` that works the same in both. Every `api` ca
 ## The file
 
 A UI plugin is one `.mjs` file. A Bespok3d plugin places it on the printer with the `ui-module`
-class, under the name `<plugin name>.mjs`; the template shows how.
+class, under the name `<plugin name>.mjs`; the template shows how. Keep the plugin name, the file
+name and the `id` the same, as the template does.
+
+In this example `HelloCard` and `refresh` stand for the UI plugin's own code; the template has a
+whole one that runs.
 
 ```js
 export default {
@@ -165,10 +169,12 @@ UI's own. In a render function, `this.$vuetify.theme.dark` tells a dark theme fr
 
 ## Try it on a printer
 
-On a printer with the Bespok3d Fluidd or Mainsail plugin, a UI plugin file can be tried without
-building a Bespok3d plugin:
+On a printer whose Fluidd or Mainsail carries Switchboard, a UI plugin file can be tried without
+building a Bespok3d plugin. On a printer with the Bespok3d app, that is the Fluidd or Mainsail
+plugin installed from the app.
 
 1. Put the `.mjs` file in the folder `bespok3d/moonraker/ui-modules/` of the printer's config files.
+   Create the folder when it is missing.
    In Fluidd: Configuration, open the folder, and drag the file into it. Its upload button does not
    offer `.mjs` files. In Mainsail: Machine, open the folder, and upload or drag the file.
 2. Reload the page. Settings > UI plugins lists it, with its state.

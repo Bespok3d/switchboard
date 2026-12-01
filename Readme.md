@@ -54,6 +54,9 @@ function stopCamera(cameraTimer) {
 }
 ```
 
+`HelloComponent` and `checkCamera` stand for the ui-plugin's own code. A whole one that runs is in
+[template/](template/README.md).
+
 `minSwitchboardVersion` is required. A UI whose Switchboard is older lists the ui-plugin under UI
 plugins with the reason, and does not run it.
 
