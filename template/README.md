@@ -35,6 +35,7 @@ The manifest holds placeholders. Put yours in:
 | `published_at`, `updated_at`      | A date                          | The day you release it                                           |
 | `channel`                         | `experiment`                    | Keep it while you work: with a 0.x version it never auto-updates |
 | `publisher`                       | `PLACEHOLDER`                   | Leave it: a signed build fills it in                             |
+| `license` (not in the template)   | none                            | Optional: the full address of your license text                  |
 
 Keep these lines of `manifest.json` as they are:
 
@@ -55,11 +56,23 @@ Keep these lines of `manifest.json` as they are:
 ## Build and install it
 
 A UI plugin file alone can be tried on a printer first: see Try it on a printer in
-[../doc/ui-plugins.md](../doc/ui-plugins.md). The whole plugin is built and installed like any
-Bespok3d plugin, with the Bespok3d app's `scripts/pack-plugins.sh`: see
-[plugin-from-zero-to-hero.md](../../Bespok3d_history/doc/plugin-from-zero-to-hero.md), steps 3 and
-4, and [package-format.md](../../Bespok3d_history/doc/package-format.md) for every manifest field.
-UI plugins run only on printers whose adapter supports them; today that is the Snapmaker U1.
+[../doc/ui-plugins.md](../doc/ui-plugins.md).
+
+The whole plugin is built and installed like any Bespok3d plugin, with b3-builder:
+
+- [local-testing.md](https://github.com/Bespok3d/b3-builder/blob/dev/doc/local-testing.md): build
+  the `.b3` and drag it onto the Bespok3d app window to install it on a printer.
+- [plugin-zero-to-hero.md](https://github.com/Bespok3d/b3-builder/blob/dev/doc/plugin-zero-to-hero.md):
+  a plugin from start to end.
+- [anatomy-of-the-manifest.md](https://github.com/Bespok3d/b3-builder/blob/dev/doc/anatomy-of-the-manifest.md):
+  every manifest field.
+- [publishing-a-plugin.md](https://github.com/Bespok3d/b3-builder/blob/dev/doc/publishing-a-plugin.md):
+  how others get it.
+
+There is no capability to put in `requires` for UI plugins. The printer's adapter must know where
+`ui-module` files go: the Snapmaker U1 adapter does, and on a printer whose adapter does not, the
+install fails. `klipper-generic` is the only capability the template needs: it asks for no heater or other
+part.
 
 `core/tests/template.test.mjs` runs this template in both UIs on every gate, so it stays correct
 as Switchboard changes.

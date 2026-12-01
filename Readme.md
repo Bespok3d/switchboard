@@ -37,20 +37,20 @@ export default {
   minSwitchboardVersion: '0.1.0-pre.7', // the oldest Switchboard it runs on
   settings: [
     // optional; shown in settings, saved in the Moonraker database
-    { key: 'fps', label: 'Frames per second', type: 'number', default: 30 },
+    { key: 'fps', label: 'Frames per second', type: 'number', default: 30 }
   ],
-  async onMount(api) {
-    api.addTile({ name: 'hello', title: 'Hello', component: HelloComponent });
-    const cameraTimer = setInterval(checkCamera, 5000, api);
-    return stopCamera.bind(null, cameraTimer); // the stop function
+  async onMount (api) {
+    api.addTile({ name: 'hello', title: 'Hello', component: HelloComponent })
+    const cameraTimer = setInterval(checkCamera, 5000, api)
+    return stopCamera.bind(null, cameraTimer) // the stop function
   },
-  onUnmount() {
+  onUnmount () {
     // optional; runs after the stop function
-  },
-};
+  }
+}
 
-function stopCamera(cameraTimer) {
-  clearInterval(cameraTimer);
+function stopCamera (cameraTimer) {
+  clearInterval(cameraTimer)
 }
 ```
 

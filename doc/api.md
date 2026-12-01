@@ -29,10 +29,10 @@ inside.
 - `title`: text.
 - `component`: a Vue 2 component.
 
-| UI       | The frame                                 | Where a new tile goes                                    |
-| -------- | ----------------------------------------- | -------------------------------------------------------- |
-| Fluidd   | A card the user can drag                  | At the end of the first column. The user can move it     |
-| Mainsail | A panel the user can collapse             | Offered as a panel the user can place on the dashboard   |
+| UI       | The frame                     | Where a new tile goes                                                                  |
+| -------- | ----------------------------- | -------------------------------------------------------------------------------------- |
+| Fluidd   | A card the user can drag      | At the end of the first column. The user can move it                                   |
+| Mainsail | A panel the user can collapse | At the end of the first column. The user can move it in Interface Settings > Dashboard |
 
 Where the user puts a tile is saved with the UI's own dashboard layout. When the UI plugin is gone,
 its tile is hidden, and comes back at the same place when the UI plugin is back.
@@ -84,13 +84,23 @@ The printer state the UI already keeps. It is read each time, so it is always th
 It holds every Klipper object of the printer by its name, as Moonraker reports it, such as
 `api.printer.print_stats.state` or `api.printer.extruder.temperature`. Klipper's own docs list
 every object and field; `print_stats.state` is one of `standby`, `printing`, `paused`, `complete`,
-`cancelled` and `error`. Neither UI follows `menu` objects, and Fluidd also skips every object
-with `menu` anywhere in its name.
+`cancelled` and `error`. Neither UI follows `menu` nor `menu <name>` objects.
 
-An object the printer has not reported yet is missing in Mainsail. Fluidd starts some objects with
-stand-in values instead: `webhooks.state` is `'shutdown'` and `toolhead.position` is `[0, 0, 0]`
-until the printer reports them. Check an object is there before you read inside it, and do not trust
-a value before the printer is ready.
+An object the printer has not reported yet is missing in Mainsail. Fluidd starts these objects with
+stand-in values instead, until the printer reports them: `webhooks` (`state` is `'shutdown'`),
+`idle_timeout` (`state` is `'Idle'`), `toolhead` (`position` is `[0, 0, 0]`), `gcode_move`,
+`system_stats` and `configfile`. Mainsail may run a UI plugin before the printer has reported
+anything, so `api.printer` can be empty at first. Check an object is there before you read inside
+it, and do not trust a value before the printer is ready.
+
+Mainsail moves `webhooks` out of the printer state, so `api.printer.webhooks` is never there in
+Mainsail. To know whether Klipper is ready, in both UIs, ask Moonraker:
+
+```js
+const response = await api.moonrakerFetch('server/info', { signal })
+const { result } = await response.json()
+const isKlipperReady = result.klippy_state === 'ready'
+```
 
 Read in a render function, a change redraws the tile. A value read once in `onMount` does not
 change.
@@ -116,10 +126,10 @@ It returns the `fetch` answer as it is: check `response.ok` yourself. Moonraker 
 with the data under `result`:
 
 ```js
-const response = await api.moonrakerFetch('printer/objects/query?print_stats', { signal });
-if (!response.ok) throw new Error(`The printer answered ${response.status}.`);
-const { result } = await response.json();
-const printState = result.status.print_stats.state;
+const response = await api.moonrakerFetch('printer/objects/query?print_stats', { signal })
+if (!response.ok) throw new Error(`The printer answered ${response.status}.`)
+const { result } = await response.json()
+const printState = result.status.print_stats.state
 ```
 
 `request.signal` works as in `fetch`. Pass the signal of an `AbortController` and abort it in the
@@ -131,14 +141,19 @@ stop function, so a request still open ends when the UI plugin leaves the page. 
 Sends G-code through the UI's own connection, such as `gcode('G28')`. It returns a promise:
 
 - It resolves with Moonraker's answer, `'ok'`, once Klipper has run the script.
-- It rejects with Moonraker's error, `{ code, message }`, when the script fails in Klipper, for
-  example an unknown command or a homing error.
-- It rejects with the UI's own error, or with none, when the UI is not connected to the printer.
+- It rejects with Moonraker's error when the script fails in Klipper, for example an unknown
+  command or a homing error. That error is a plain `{ code, message }` object, not an `Error`.
+  Fluidd also shows its own error notice then.
+- When the UI is not connected to the printer, Fluidd rejects with an `Error`, and Mainsail rejects
+  with `undefined`.
+
+Switchboard keeps no queue and makes no check of its own: the script goes straight to Klipper, also
+during a print. Check `print_stats.state` before you send anything that must not run while printing.
 
 ## notify(message)
 
-Shows a notice to the user, as `<title>: <message>`. Fluidd shows it as its own notice, for 2
-seconds. Mainsail shows it as its own toast.
+Shows a notice to the user, as `<title>: <message>`. There is one kind of notice. Fluidd shows it
+as its own notice, for 2 seconds. Mainsail shows it as its own toast, for 3 seconds.
 
 ## settings.get(key) and settings.set(key, value)
 

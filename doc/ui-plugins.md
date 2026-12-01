@@ -21,16 +21,18 @@ export default {
   uis: ['fluidd', 'mainsail'],
   minSwitchboardVersion: '0.1.0-pre.7',
   settings: [
-    { key: 'greeting', label: 'Greeting', type: 'string', default: 'Hello from the printer' },
+    { key: 'greeting', label: 'Greeting', type: 'string', default: 'Hello from the printer' }
   ],
-  onMount(api) {
-    api.addTile({ name: 'hello-ui', title: 'Hello', component: HelloCard });
-    const pollTimer = setInterval(refresh, 5000, api);
-    return function stopPolling() {
-      clearInterval(pollTimer);
-    };
-  },
-};
+  onMount (api) {
+    api.addTile({ name: 'hello-ui', title: 'Hello', component: HelloCard })
+    const pollTimer = setInterval(refresh, 5000, api)
+    return stopPolling.bind(null, pollTimer)
+  }
+}
+
+function stopPolling (pollTimer) {
+  clearInterval(pollTimer)
+}
 ```
 
 | Field                   | Required | What it is                                                                     |
@@ -75,20 +77,20 @@ Together they must clear everything the UI plugin started: timers, listeners, op
 ```js
 export default {
   // id, capabilities, uis, minSwitchboardVersion as above
-  onMount(api) {
-    const openRequests = new AbortController();
-    const pollTimer = setInterval(refresh, 5000, api, openRequests.signal);
-    return stopPolling.bind(null, pollTimer, openRequests);
-  },
-};
-
-function stopPolling(pollTimer, openRequests) {
-  clearInterval(pollTimer);
-  openRequests.abort();
+  onMount (api) {
+    const openRequests = new AbortController()
+    const pollTimer = setInterval(refresh, 5000, api, openRequests.signal)
+    return stopPolling.bind(null, pollTimer, openRequests)
+  }
 }
 
-function refresh(api, signal) {
-  api.moonrakerFetch('server/info', { signal }).then(showKlippyState, showProblem);
+function stopPolling (pollTimer, openRequests) {
+  clearInterval(pollTimer)
+  openRequests.abort()
+}
+
+function refresh (api, signal) {
+  api.moonrakerFetch('server/info', { signal }).then(showKlippyState, showProblem)
 }
 ```
 
@@ -133,9 +135,21 @@ Each entry of `settings` is `{ key, label, type, default }`:
 - `label` is the text the user sees.
 - `type` is `'boolean'`, `'string'` or `'number'`, and `default` has that type.
 
-The user edits them under Settings > UI plugins, in a row titled `<title>: <label>`. Read them with
-`api.settings.get(key)` and save them with `api.settings.set(key, value)`. They are saved in the
-printer's Moonraker database, so they follow the printer, not the browser.
+The user edits them under Settings > UI plugins, in a row titled `<title>: <label>`:
+
+| `type`      | The user sees  | A value                                                                                                                    |
+| ----------- | -------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `'boolean'` | A switch       | Saved when the user flips it                                                                                               |
+| `'string'`  | A text field   | Saved on Enter, or when the user leaves the field                                                                          |
+| `'number'`  | A number field | Saved on Enter, or when the user leaves the field. A blank or not-a-number value is refused with `<label> needs a number.` |
+
+Settings > UI plugins is in a different place in each UI:
+
+- Fluidd: the cog in the side bar, Settings. The UI plugins card is the last one on the page.
+- Mainsail: the gear in the top bar, Interface Settings, the "UI plugins" tab.
+
+Read them with `api.settings.get(key)` and save them with `api.settings.set(key, value)`. They are
+saved in the printer's Moonraker database, so they follow the printer, not the browser.
 
 ## Capabilities
 
@@ -167,7 +181,24 @@ elements with Vuetify 2's class names, like `v-btn`, `pa-4` or `text-caption`, a
 UI's own. In a render function, `this.$vuetify.theme.dark` tells a dark theme from a light one: add
 `theme--dark` or `theme--light` to elements that change with it. The template's button shows how.
 
+The template builds its tile as a component object whose `render` reads the `api` and the state
+from `this.$options`. A render function that is a plain named function then needs nothing from the
+outside:
+
+```js
+function helloCard (api, card) {
+  return { name: 'HelloCard', helloCard: { api, card }, render: renderHelloCard }
+}
+
+function renderHelloCard (createElement) {
+  const { api, card } = this.$options.helloCard
+  return createElement('div', { class: 'pa-4' }, card.klippyState)
+}
+```
+
 ## Try it on a printer
+
+There is no stand-in `api` to run a UI plugin outside Fluidd or Mainsail. Try it on a printer.
 
 On a printer whose Fluidd or Mainsail carries Switchboard, a UI plugin file can be tried without
 building a Bespok3d plugin. On a printer with the Bespok3d app, that is the Fluidd or Mainsail
