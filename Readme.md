@@ -59,6 +59,11 @@ when `onMount` threw; when `onMount` is still running, `onUnmount` runs as soon 
 async, and when it throws or rejects Switchboard logs it. The ui-plugin has already left the page
 then, so its api calls from `onUnmount` are refused.
 
+`onMount` may return a stop function. It runs once when the ui-plugin leaves the page, before
+`onUnmount`. After a switch to another printer, its ui-plugins mount once the leaving ones have
+finished mounting and unmounting. An `onMount` or `onUnmount` still running after 10 seconds keeps
+running, but no longer holds up the other ui-plugins.
+
 Every mount runs the file again from its text, so state at the top of the file, like `timer` above,
 is fresh for every mount. Code at the top of the file runs again too: keep side effects, such as
 defining a custom element, in `onMount`.

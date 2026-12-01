@@ -260,3 +260,345 @@ test('an old setup file that already exports onUnmount runs it after the stop fu
 
   assert.deepEqual(unmountSteps, ['stop', 'onUnmount'])
 })
+
+const WAIT_LIMIT_MS = 10_000
+
+test('a function onMount returns runs once on unmount, before onUnmount', async () => {
+  const unmountSteps = []
+  const host = fakeHost({
+    adapter: fluiddAdapter,
+    uiPluginFiles: {
+      'poller.mjs': uiPluginModule({
+        id: 'poller',
+        onMount: function returnStop () { return function stopPolling () { unmountSteps.push('stop') } },
+        onUnmount: function recordUnmount () { unmountSteps.push('onUnmount') }
+      })
+    }
+  })
+  const switchboard = createSwitchboard(host)
+  await switchboard.start(PRINTER_URL)
+  switchboard.stop()
+  await nextTurn()
+
+  assert.deepEqual(unmountSteps, ['stop', 'onUnmount'])
+})
+
+test('the next load mounts only after an async onUnmount has ended', async () => {
+  const gate = {}
+  const lifeSteps = []
+  const host = fakeHost({
+    adapter: fluiddAdapter,
+    uiPluginFiles: {
+      'slow-unmount.mjs': uiPluginModule({
+        id: 'slow-unmount',
+        onMount: function recordMount () { lifeSteps.push('mount') },
+        onUnmount: async function waitThenRecord () {
+          await new Promise(resolve => { gate.open = resolve })
+          lifeSteps.push('unmount')
+        }
+      })
+    }
+  })
+  const switchboard = createSwitchboard(host)
+  await switchboard.start(PRINTER_URL)
+  switchboard.stop()
+  const restarting = switchboard.start(PRINTER_URL)
+  await nextTurn()
+  await nextTurn()
+
+  assert.deepEqual(lifeSteps, ['mount'], 'not while the last onUnmount still runs')
+  gate.open()
+  await restarting
+  assert.deepEqual(lifeSteps, ['mount', 'unmount', 'mount'])
+})
+
+test('an onMount that never ends holds the next UI plugins off for the wait limit only', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] })
+  const warnings = context.mock.method(console, 'warn', function keepQuiet () {})
+  const mounts = []
+  const host = fakeHost({
+    adapter: fluiddAdapter,
+    uiPluginFiles: {
+      'a-hung.mjs': uiPluginModule({ id: 'hung', onMount: function neverEnd () { return new Promise(function waitForever () {}) } }),
+      'b-next.mjs': uiPluginModule({ id: 'next', onMount: function recordMount () { mounts.push('next') } })
+    }
+  })
+  const switchboard = createSwitchboard(host)
+  const starting = switchboard.start(PRINTER_URL)
+  await nextTurn()
+
+  assert.deepEqual(mounts, [], 'not before the wait limit')
+  context.mock.timers.tick(WAIT_LIMIT_MS)
+  await starting
+  assert.deepEqual(mounts, ['next'])
+  assert.equal(warnings.mock.callCount(), 1)
+})
+
+test('an onMount that ends past the wait limit, after its UI plugin left, still gets its onUnmount', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] })
+  context.mock.method(console, 'warn', function keepQuiet () {})
+  const gate = {}
+  const unmounts = []
+  const host = fakeHost({
+    adapter: fluiddAdapter,
+    uiPluginFiles: {
+      'late.mjs': uiPluginModule({
+        id: 'late',
+        onMount: async function waitForGate () { await new Promise(resolve => { gate.open = resolve }) },
+        onUnmount: function recordUnmount () { unmounts.push('late') }
+      })
+    }
+  })
+  const switchboard = createSwitchboard(host)
+  const starting = switchboard.start(PRINTER_URL)
+  await nextTurn()
+  context.mock.timers.tick(WAIT_LIMIT_MS)
+  await starting
+  switchboard.stop()
+
+  assert.deepEqual(unmounts, [], 'not while its onMount still runs')
+  gate.open()
+  await nextTurn()
+  assert.deepEqual(unmounts, ['late'])
+})
+
+function manyTurns (turnCount) {
+  if (turnCount === 0) return Promise.resolve()
+  return nextTurn().then(() => manyTurns(turnCount - 1))
+}
+
+test('an onUnmount that never ends holds off only the next load, not every later switch', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] })
+  const warnings = context.mock.method(console, 'warn', function keepQuiet () {})
+  const lifeSteps = []
+  const host = fakeHost({
+    adapter: fluiddAdapter,
+    uiPluginFiles: {
+      'hangs-once.mjs': uiPluginModule({
+        id: 'hangs-once',
+        onMount: function recordMount () { lifeSteps.push('mount') },
+        onUnmount: function hangTheFirstTime () {
+          lifeSteps.push('unmount')
+          if (lifeSteps.length === 2) return new Promise(function waitForever () {})
+        }
+      })
+    }
+  })
+  const switchboard = createSwitchboard(host)
+  await switchboard.start(PRINTER_URL)
+  switchboard.stop()
+  const secondLoad = switchboard.start(PRINTER_URL)
+  await manyTurns(20)
+
+  assert.deepEqual(lifeSteps, ['mount', 'unmount'], 'not before the wait limit')
+  context.mock.timers.tick(WAIT_LIMIT_MS)
+  await secondLoad
+  assert.equal(warnings.mock.callCount(), 1)
+  switchboard.stop()
+  const thirdLoad = switchboard.start(PRINTER_URL)
+  const outcome = await Promise.race([thirdLoad.then(() => 'mounted'), manyTurns(20).then(() => 'still waiting')])
+  assert.equal(outcome, 'mounted')
+  assert.deepEqual(lifeSteps, ['mount', 'unmount', 'mount', 'unmount', 'mount'])
+})
+
+test('a switch while an onMount still runs mounts the next UI plugins only after that onMount and its onUnmount ended', async () => {
+  const gate = {}
+  const lifeSteps = []
+  const host = fakeHost({
+    adapter: fluiddAdapter,
+    uiPluginFiles: {
+      'slow-mount.mjs': uiPluginModule({
+        id: 'slow-mount',
+        onMount: async function waitTheFirstTime () {
+          if (gate.open === undefined) await new Promise(resolve => { gate.open = resolve })
+          lifeSteps.push('mount')
+        },
+        onUnmount: function recordUnmount () { lifeSteps.push('unmount') }
+      })
+    }
+  })
+  const switchboard = createSwitchboard(host)
+  const firstLoad = switchboard.start(PRINTER_URL)
+  await manyTurns(20)
+  switchboard.stop()
+  const secondLoad = switchboard.start(PRINTER_URL)
+  await manyTurns(20)
+
+  assert.deepEqual(lifeSteps, [], 'not while the first onMount still runs')
+  gate.open()
+  await Promise.all([firstLoad, secondLoad])
+  assert.deepEqual(lifeSteps, ['mount', 'unmount', 'mount'])
+})
+
+test('a stop function that never ends holds onUnmount off for the wait limit only', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] })
+  context.mock.method(console, 'warn', function keepQuiet () {})
+  const unmounts = []
+  const host = fakeHost({
+    adapter: fluiddAdapter,
+    uiPluginFiles: {
+      'stuck-stop.mjs': uiPluginModule({
+        id: 'stuck-stop',
+        onMount: function returnStuckStop () { return function neverStop () { return new Promise(function waitForever () {}) } },
+        onUnmount: function recordUnmount () { unmounts.push('stuck-stop') }
+      })
+    }
+  })
+  const switchboard = createSwitchboard(host)
+  await switchboard.start(PRINTER_URL)
+  switchboard.stop()
+  await manyTurns(20)
+
+  assert.deepEqual(unmounts, [], 'not before the wait limit')
+  context.mock.timers.tick(WAIT_LIMIT_MS)
+  await manyTurns(20)
+  assert.deepEqual(unmounts, ['stuck-stop'])
+})
+
+test('an onUnmount that starts when a late onMount ends gets its own wait before the next UI plugins mount', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] })
+  const gates = {}
+  const lifeSteps = []
+  const host = fakeHost({
+    adapter: fluiddAdapter,
+    uiPluginFiles: {
+      'late-mount.mjs': uiPluginModule({
+        id: 'late-mount',
+        onMount: async function waitTheFirstTime () {
+          if (gates.mount === undefined) await new Promise(resolve => { gates.mount = resolve })
+          lifeSteps.push('mount')
+        },
+        onUnmount: async function waitThenRecord () {
+          await new Promise(resolve => { gates.unmount = resolve })
+          lifeSteps.push('unmount')
+        }
+      })
+    }
+  })
+  const switchboard = createSwitchboard(host)
+  const firstLoad = switchboard.start(PRINTER_URL)
+  await manyTurns(20)
+  switchboard.stop()
+  const secondLoad = switchboard.start(PRINTER_URL)
+  await manyTurns(20)
+  context.mock.timers.tick(WAIT_LIMIT_MS - 2_000)
+  gates.mount()
+  await manyTurns(20)
+  context.mock.timers.tick(2_000)
+  await manyTurns(20)
+
+  assert.deepEqual(lifeSteps, ['mount'], 'not while the late onUnmount still runs')
+  gates.unmount()
+  await Promise.all([firstLoad, secondLoad])
+  assert.deepEqual(lifeSteps, ['mount', 'unmount', 'mount'])
+})
+
+test('a slow stop function does not use up the wait of the onUnmount after it', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] })
+  const gates = {}
+  const lifeSteps = []
+  const host = fakeHost({
+    adapter: fluiddAdapter,
+    uiPluginFiles: {
+      'slow-stop.mjs': uiPluginModule({
+        id: 'slow-stop',
+        onMount: function returnSlowStop () {
+          lifeSteps.push('mount')
+          return function slowStop () { return new Promise(resolve => { gates.stop = resolve }) }
+        },
+        onUnmount: async function waitThenRecord () {
+          await new Promise(resolve => { gates.unmount = resolve })
+          lifeSteps.push('unmount')
+        }
+      })
+    }
+  })
+  const switchboard = createSwitchboard(host)
+  await switchboard.start(PRINTER_URL)
+  switchboard.stop()
+  const secondLoad = switchboard.start(PRINTER_URL)
+  await manyTurns(20)
+  context.mock.timers.tick(WAIT_LIMIT_MS - 4_000)
+  gates.stop()
+  await manyTurns(20)
+  context.mock.timers.tick(4_000)
+  await manyTurns(20)
+
+  assert.deepEqual(lifeSteps, ['mount'], 'not while onUnmount still runs')
+  gates.unmount()
+  await secondLoad
+  assert.deepEqual(lifeSteps, ['mount', 'unmount', 'mount'])
+})
+
+test('a mount that breaks Switchboard itself does not keep the UI plugins of later loads off the page', async (context) => {
+  context.mock.method(console, 'error', function keepQuiet () {})
+  const mounts = []
+  const host = fakeHost({
+    adapter: fluiddAdapter,
+    uiPluginFiles: {
+      'odd-failure.mjs': uiPluginModule({
+        id: 'odd-failure',
+        onMount: function failOnce () {
+          mounts.push('odd-failure')
+          if (mounts.length === 1) throw Object.create(null)
+        }
+      })
+    }
+  })
+  const switchboard = createSwitchboard(host)
+  await assert.rejects(switchboard.start(PRINTER_URL))
+  switchboard.stop()
+  await switchboard.start(PRINTER_URL)
+
+  assert.deepEqual(mounts, ['odd-failure', 'odd-failure'])
+})
+
+test('the stop function of a UI plugin that fails after its onMount ended runs before its onUnmount', async () => {
+  const unmountSteps = []
+  const host = fakeHost({
+    adapter: fluiddAdapter,
+    uiPluginFiles: {
+      'toolhead.mjs': uiPluginModule({
+        id: 'toolhead-extra',
+        onMount: function patchThenReturnStop (api) {
+          api.patchTile('toolhead', brokenPatch)
+          return function stopToolhead () { unmountSteps.push('stop') }
+        },
+        onUnmount: function recordUnmount () { unmountSteps.push('onUnmount') }
+      })
+    }
+  })
+  const switchboard = createSwitchboard(host)
+  await switchboard.start(PRINTER_URL)
+  drawToolhead(host)
+  await nextTurn()
+
+  assert.deepEqual(unmountSteps, ['stop', 'onUnmount'])
+})
+
+test('the stop function of a UI plugin that left while its onMount still ran runs before its onUnmount', async () => {
+  const gate = {}
+  const unmountSteps = []
+  const host = fakeHost({
+    adapter: fluiddAdapter,
+    uiPluginFiles: {
+      'slow.mjs': uiPluginModule({
+        id: 'slow',
+        onMount: async function waitThenReturnStop () {
+          await new Promise(resolve => { gate.open = resolve })
+          return function stopSlow () { unmountSteps.push('stop') }
+        },
+        onUnmount: function recordUnmount () { unmountSteps.push('onUnmount') }
+      })
+    }
+  })
+  const switchboard = createSwitchboard(host)
+  const starting = switchboard.start(PRINTER_URL)
+  await manyTurns(20)
+  switchboard.stop()
+  gate.open()
+  await starting
+  await nextTurn()
+
+  assert.deepEqual(unmountSteps, ['stop', 'onUnmount'])
+})

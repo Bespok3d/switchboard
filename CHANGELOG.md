@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.0-pre.7
+
+- After a switch to another printer, its ui-plugins mount only once the leaving ones have finished
+  mounting and unmounting. Each `onMount`, stop function or `onUnmount` that hangs holds them up
+  for 10 seconds at most, and only once.
+- A ui-plugin whose `onMount` hangs no longer keeps the other ui-plugins off the page: after
+  10 seconds the next ones mount.
+- A stop function returned from `onMount` now runs when the ui-plugin leaves the page, before
+  `onUnmount`.
+- Mainsail: the UI plugins tab title can now be translated like the other settings tabs.
+- The package now ships its license, GPL-3.0.
+
 ## 0.1.0-pre.6
 
 - A ui-plugin now names the oldest Switchboard it runs on, in `minSwitchboardVersion`. A UI whose

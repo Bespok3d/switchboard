@@ -3,7 +3,7 @@
 // Loads the ui-plugins of the printer the UI is connected to, and takes them all off the page again
 // when the user switches to another printer, so the page shows what that printer alone would show.
 
-import { failUiPlugin, hasStopped, runUnmount, updateUiPlugin } from './board.mjs'
+import { failUiPlugin, hasStopped, holdNextLoad, startUnmount, updateUiPlugin, waitForLeavingUiPlugins } from './board.mjs'
 import { createUiPluginApi } from './api.mjs'
 import { importInBrowser, importModules, listModuleFiles } from './loader.mjs'
 import { hostFetch } from './moonraker-request.mjs'
@@ -11,9 +11,11 @@ import { describeUiPlugin, errorText, rejectDuplicateIds } from './ui-plugin.mjs
 import { selectUiPlugins } from './selection.mjs'
 import { emptySettings, readSettings } from './settings-store.mjs'
 import { dropAllUiPlugins } from './tiles.mjs'
+import { WAIT_LIMIT_MS, withinWaitLimit } from './wait-limit.mjs'
 
 // A reconnect to the same printer keeps its ui-plugins running. A failed load mounted nothing, so
-// the next connect tries again.
+// the next connect tries again. The new ui-plugins mount once the leaving ones have finished
+// mounting and unmounting, each for the wait limit at most.
 export async function start (board, printerUrl) {
   if (isLoadedFrom(board, printerUrl)) return
   stop(board)
@@ -21,6 +23,7 @@ export async function start (board, printerUrl) {
   board.state.printerUrl = printerUrl
   board.state.phase = 'loading'
   const loaded = await loadUiPlugins(board, printerUrl, loadNumber)
+  await waitForLeavingUiPlugins(board)
   if (!isCurrentLoad(board, loadNumber)) return
   if (loaded.failed) {
     reportLoadFailure(board, loaded.error)
@@ -40,7 +43,7 @@ export function stop (board) {
   const leavingUiPlugins = board.state.uiPlugins
   board.state.loadNumber += 1
   board.state.uiPlugins = []
-  leavingUiPlugins.filter(isRunning).forEach(runUnmount)
+  leavingUiPlugins.filter(isRunning).forEach(uiPlugin => startUnmount(board, uiPlugin))
   dropAllUiPlugins(board.registry)
   board.state.phase = 'idle'
   board.state.printerUrl = null
@@ -106,22 +109,33 @@ async function runMounts (board, waiting) {
   await runMounts(board, waiting.slice(1))
 }
 
-// Every onMount that was called gets its onUnmount: one that threw, or that lost its printer or
-// failed while it ran, is unmounted as soon as it ends.
+// An onMount still running after the wait limit keeps running, and the next ui-plugin mounts.
 async function runMount (board, uiPlugin) {
   if (hasStopped(board, uiPlugin)) return
+  const mountEnded = await holdNextLoad(board, withinWaitLimit(mountThenSettle(board, uiPlugin)))
+  if (!mountEnded) console.warn(`Switchboard: the onMount of the UI plugin ${uiPlugin.id} has not ended after ${WAIT_LIMIT_MS / 1000} s, so the next UI plugins mount now.`)
+}
+
+// Every onMount that was called gets its onUnmount: one that threw, or that lost its printer or
+// failed while it ran, is unmounted as soon as it ends. That unmount holds the next load on its own.
+async function mountThenSettle (board, uiPlugin) {
   const outcome = await mountOutcome(board, uiPlugin)
   settleMount(board, uiPlugin, outcome)
-  if (hasStopped(board, uiPlugin)) runUnmount(uiPlugin)
+  if (hasStopped(board, uiPlugin)) startUnmount(board, { ...uiPlugin, stopMount: outcome.stopMount })
 }
 
 async function mountOutcome (board, uiPlugin) {
   try {
-    await uiPlugin.onMount(createUiPluginApi(board, uiPlugin))
-    return { failed: false }
+    const mountResult = await uiPlugin.onMount(createUiPluginApi(board, uiPlugin))
+    return { failed: false, stopMount: stopFunction(mountResult) }
   } catch (error) {
     return { failed: true, error }
   }
+}
+
+// onMount may return its stop function, as the old setup did.
+function stopFunction (mountResult) {
+  return typeof mountResult === 'function' ? mountResult : undefined
 }
 
 function settleMount (board, uiPlugin, outcome) {
@@ -130,5 +144,5 @@ function settleMount (board, uiPlugin, outcome) {
     return
   }
   if (hasStopped(board, uiPlugin)) return
-  updateUiPlugin(board, uiPlugin.file, { status: 'running' })
+  updateUiPlugin(board, uiPlugin.file, { status: 'running', stopMount: outcome.stopMount })
 }

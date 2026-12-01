@@ -6,11 +6,15 @@
 import { dropUiPlugin } from './tiles.mjs'
 import { errorText } from './ui-plugin.mjs'
 import { emptySettings } from './settings-store.mjs'
+import { WAIT_LIMIT_MS, withinWaitLimit } from './wait-limit.mjs'
 
+// unmounts is kept out of the reactive state: it only tells the next load when the mounts and
+// unmounts of the leaving ui-plugins end.
 export function createBoard (host) {
   return Object.freeze({
     registry: host.registry,
     host,
+    unmounts: { ending: Promise.resolve() },
     state: host.vue.observable({
       phase: 'idle',
       printerUrl: null,
@@ -38,7 +42,7 @@ export function failUiPlugin (board, uiPlugin, error) {
   updateUiPlugin(board, uiPlugin.file, { status: 'failed', problem: errorText(error) })
   board.host.notify(`${uiPlugin.title} stopped: ${errorText(error)}`, 'error')
   console.error(`Switchboard: the UI plugin ${uiPlugin.id} failed.`, error)
-  if (failingEntry.status === 'running') runUnmount(failingEntry)
+  if (failingEntry.status === 'running') startUnmount(board, failingEntry)
 }
 
 // The load number tells a ui-plugin of the current printer from one of a printer the user switched
@@ -53,13 +57,54 @@ export function hasStopped (board, uiPlugin) {
   return entry === undefined || entry.status === 'failed'
 }
 
-// An onUnmount may be async, so one that rejects is logged like one that throws.
-export function runUnmount (uiPlugin) {
-  if (uiPlugin.onUnmount === undefined) return
+// The next load waits for this work, so an onMount or onUnmount of a leaving ui-plugin never overlaps
+// a new mount. The work is already bounded by the wait limit, and one that rejects still lets the
+// next load go on.
+export function holdNextLoad (board, work) {
+  board.unmounts.ending = Promise.allSettled([board.unmounts.ending, work])
+  return work
+}
+
+// An onMount that ends while the next load waits starts its onUnmount then, which adds a new hold,
+// so the wait goes on until no hold is left.
+export async function waitForLeavingUiPlugins (board) {
+  const ending = board.unmounts.ending
+  await ending
+  if (board.unmounts.ending !== ending) await waitForLeavingUiPlugins(board)
+}
+
+export function startUnmount (board, uiPlugin) {
+  return holdNextLoad(board, runUnmount(uiPlugin))
+}
+
+// The stop function onMount returned runs first, then onUnmount, like the old setup's stop function.
+// Without a stop function onUnmount starts at once. Each step holds the next load for the wait limit
+// at most. The promise never rejects: a failure is logged.
+function runUnmount (uiPlugin) {
+  if (uiPlugin.stopMount === undefined) return runUnmountStepInTime(uiPlugin, 'onUnmount')
+  return runUnmountStepInTime(uiPlugin, 'stopMount').then(() => runUnmountStepInTime(uiPlugin, 'onUnmount'))
+}
+
+const UNMOUNT_STEP_TITLES = Object.freeze({ stopMount: 'stop function', onUnmount: 'onUnmount' })
+
+function runUnmountStepInTime (uiPlugin, stepName) {
+  return withinWaitLimit(runUnmountStep(uiPlugin, stepName))
+    .then(stepEnded => warnIfUnmountStepHangs(uiPlugin, stepName, stepEnded))
+}
+
+function warnIfUnmountStepHangs (uiPlugin, stepName, stepEnded) {
+  if (stepEnded) return
+  console.warn(`Switchboard: the ${UNMOUNT_STEP_TITLES[stepName]} of the UI plugin ${uiPlugin.id} has not ended after ${WAIT_LIMIT_MS / 1000} s, so Switchboard goes on without it.`)
+}
+
+// An unmount step may be async, so one that rejects is logged like one that throws.
+function runUnmountStep (uiPlugin, stepName) {
+  if (uiPlugin[stepName] === undefined) return Promise.resolve()
   try {
-    Promise.resolve(uiPlugin.onUnmount()).catch(error => logUnmountFailure(uiPlugin, error))
+    return Promise.resolve(uiPlugin[stepName]()).catch(error => logUnmountFailure(uiPlugin, error))
   } catch (error) {
     logUnmountFailure(uiPlugin, error)
+    return Promise.resolve()
   }
 }
 

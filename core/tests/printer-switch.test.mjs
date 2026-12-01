@@ -196,6 +196,7 @@ test('a load the user switched away from while it ran is dropped', async () => {
 
 test('a UI plugin whose onMount still runs when the user switches is unmounted once, as its onMount ends', async () => {
   const gate = {}
+  const mountStarted = new Promise(resolve => { gate.arrive = resolve })
   const unmounts = []
   const host = fakeHost({
     adapter: fluiddAdapter,
@@ -203,6 +204,7 @@ test('a UI plugin whose onMount still runs when the user switches is unmounted o
       'slow.mjs': uiPluginModule({
         id: 'slow',
         onMount: async function waitForSlowDevice () {
+          gate.arrive()
           await new Promise(resolve => { gate.open = resolve })
         },
         onUnmount: function recordUnmount () { unmounts.push('slow') }
@@ -212,12 +214,12 @@ test('a UI plugin whose onMount still runs when the user switches is unmounted o
   })
   const switchboard = createSwitchboard(host)
   const firstLoad = switchboard.start(FIRST_PRINTER_URL)
-  await new Promise(resolve => setImmediate(resolve))
+  await mountStarted
 
-  await switchTo({ switchboard, connected: host.connected }, SECOND_PRINTER_URL)
+  const secondLoad = switchTo({ switchboard, connected: host.connected }, SECOND_PRINTER_URL)
   assert.deepEqual(unmounts, [], 'not while its onMount still runs')
   gate.open()
-  await firstLoad
+  await Promise.all([firstLoad, secondLoad])
   assert.deepEqual(unmounts, ['slow'])
   assert.deepEqual(switchboard.state.uiPlugins, [])
 
@@ -336,12 +338,14 @@ test('a settings save that ends after the UI plugins are stopped leaves the page
 
 test('a slow onMount that adds a tile after a switch is refused, and leaves no tile and no notice', async () => {
   const gate = {}
+  const mountStarted = new Promise(resolve => { gate.arrive = resolve })
   const host = fakeHost({
     adapter: fluiddAdapter,
     uiPluginFiles: {
       'slow.mjs': uiPluginModule({
         id: 'slow',
         onMount: async function addTileWhenReady (api) {
+          gate.arrive()
           await new Promise(resolve => { gate.open = resolve })
           api.addTile({ name: 'slow', title: 'Slow', component: {} })
         }
@@ -351,11 +355,11 @@ test('a slow onMount that adds a tile after a switch is refused, and leaves no t
   })
   const switchboard = createSwitchboard(host)
   const firstLoad = switchboard.start(FIRST_PRINTER_URL)
-  await new Promise(resolve => setImmediate(resolve))
+  await mountStarted
 
-  await switchTo({ switchboard, connected: host.connected }, SECOND_PRINTER_URL)
+  const secondLoad = switchTo({ switchboard, connected: host.connected }, SECOND_PRINTER_URL)
   gate.open()
-  await firstLoad
+  await Promise.all([firstLoad, secondLoad])
 
   assert.deepEqual(registeredTileIds(host.registry), [])
   assert.deepEqual(host.notices, [])

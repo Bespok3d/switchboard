@@ -1,14 +1,15 @@
-From 03a31c42d74fd6b5dfe0609c883f9faeaf043e0f Mon Sep 17 00:00:00 2001
+From 6b38f7768c6ea118dd7255d41feed64c69993162 Mon Sep 17 00:00:00 2001
 From: Lucio <unlucio@gmail.com>
 Date: Tue, 1 Dec 2026 03:42:09 +0100
 Subject: [PATCH 3/4] feat(switchboard): add the ui-plugins tab to settings
 
 ---
  src/components/TheSettingsMenu.vue | 8 ++++++++
- 1 file changed, 8 insertions(+)
+ src/locales/en.json                | 3 +++
+ 2 files changed, 11 insertions(+)
 
 diff --git a/src/components/TheSettingsMenu.vue b/src/components/TheSettingsMenu.vue
-index dc07281..73702b8 100644
+index dc07281..cae53e9 100644
 --- a/src/components/TheSettingsMenu.vue
 +++ b/src/components/TheSettingsMenu.vue
 @@ -101,10 +101,12 @@ import {
@@ -39,11 +40,25 @@ index dc07281..73702b8 100644
 +            {
 +                icon: mdiPuzzle,
 +                name: 'switchboard',
-+                title: 'UI plugins',
++                title: this.$t('Settings.SwitchboardTab.UiPlugins'),
 +            },
          ]
  
          if (this.moonrakerComponents.includes('timelapse')) {
+diff --git a/src/locales/en.json b/src/locales/en.json
+index 538ceb4..eb6276f 100644
+--- a/src/locales/en.json
++++ b/src/locales/en.json
+@@ -1386,6 +1386,9 @@
+             "UseConfigJson": "InstanceDB = JSON detected. Please use the config.json to modify the printers list."
+         },
+         "Store": "store",
++        "SwitchboardTab": {
++            "UiPlugins": "UI plugins"
++        },
+         "TimelapseTab": {
+             "Autorender": "Autorender",
+             "AutorenderDescription": "If enabled, the timelapse video will automatically render at the end of the print",
 -- 
 2.54.0 (Apple Git-157)
 
