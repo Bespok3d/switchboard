@@ -39,6 +39,10 @@ export interface SwitchboardHost {
     getItem (namespace: string): Promise<{ value?: unknown } | undefined>
     postItem (namespace: string, key: string, value: unknown): Promise<unknown>
     gcodeScript (script: string): Promise<unknown>
+    /** Moonraker's server.files.get_directory for a path under its roots. */
+    listFolder (path: string): Promise<{ files: { filename: string }[] }>
+    /** A one-use token for one HTTP request to Moonraker, or null when the UI is not logged in. */
+    requestToken (): Promise<string | null>
   }
   notify (message: string, kind: 'info' | 'error'): void
   printerState (): unknown
@@ -54,13 +58,14 @@ export interface SwitchboardHost {
     cardText: unknown
   }
   fetch?: typeof fetch
-  importModule?: (moduleUrl: string) => Promise<unknown>
+  importSource?: (sourceText: string) => Promise<unknown>
 }
 
 export interface Switchboard {
   readonly state: { phase: 'idle' | 'loading' | 'ready' | 'failed' }
-  start (modulesUrl: string): Promise<void>
-  /** Call on every printer change: printers on the page's own host share one snap-in folder URL. */
+  /** `printerUrl` is the address the UI reaches Moonraker at, without a trailing slash. */
+  start (printerUrl: string): Promise<void>
+  /** Call on every printer change, before the new printer connects. */
   stop (): void
   readonly settingsPage: object
 }
@@ -79,6 +84,6 @@ export function possiblePanelNames (registry: TileRegistry): string[]
 export function panelTitle (registry: TileRegistry, panelName: string): string | undefined
 export function panelsToSave (registry: TileRegistry, shownPanels: PanelEntry[], storedPanels: PanelEntry[] | undefined): PanelEntry[]
 export function createSwitchboard (host: SwitchboardHost): Switchboard
-export function printerModulesUrl (moonrakerUrl: string, pageUrl: string): string
+export function isMissingFolderError (error: unknown): boolean
 export function uncachedObjects<Objects extends Record<string, string[] | null>> (objects: Objects): Objects & Record<string, string[] | null>
 export function uncachedListParams (): Record<string, null>

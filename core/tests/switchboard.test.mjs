@@ -4,7 +4,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createSwitchboard, fluiddAdapter } from '../index.mjs'
-import { MODULES_URL, fakeDatabase, fakeHost, setupLog, snapInModule } from './fake-host.mjs'
+import { PRINTER_URL, fakeDatabase, fakeHost, setupLog, snapInModule, withListFolder } from './fake-host.mjs'
 
 test('snap-ins run one at a time in file name order', async () => {
   const log = setupLog()
@@ -24,7 +24,7 @@ test('snap-ins run one at a time in file name order', async () => {
     }
   })
   const switchboard = createSwitchboard(host)
-  const starting = switchboard.start(MODULES_URL)
+  const starting = switchboard.start(PRINTER_URL)
   await new Promise(resolve => setImmediate(resolve))
   assert.deepEqual(log.ranIds, ['first'], 'the next setup waits for the one before')
 
@@ -52,7 +52,7 @@ test('a snap-in whose setup throws is skipped and the others still load', async 
     }
   })
   const switchboard = createSwitchboard(host)
-  await switchboard.start(MODULES_URL)
+  await switchboard.start(PRINTER_URL)
 
   assert.deepEqual(log.ranIds, ['good', 'after'])
   const broken = switchboard.state.snapIns.find(snapIn => snapIn.id === 'broken')
@@ -73,7 +73,7 @@ test('a file that fails to import or breaks the export rules is listed, and the 
     }
   })
   const switchboard = createSwitchboard(host)
-  await switchboard.start(MODULES_URL)
+  await switchboard.start(PRINTER_URL)
 
   assert.deepEqual(log.ranIds, ['fine'])
   assert.deepEqual(switchboard.state.snapIns.map(snapIn => [snapIn.file, snapIn.status, snapIn.problem]), [
@@ -95,7 +95,7 @@ test('a snap-in switched off is listed but its setup never runs', async () => {
     }
   })
   const switchboard = createSwitchboard(host)
-  await switchboard.start(MODULES_URL)
+  await switchboard.start(PRINTER_URL)
 
   assert.deepEqual(log.ranIds, ['loud'])
   assert.equal(switchboard.state.snapIns.find(snapIn => snapIn.id === 'quiet').status, 'off')
@@ -113,7 +113,7 @@ test('of two snap-ins with the same capability only the picked one runs', async 
     }
   })
   const switchboard = createSwitchboard(host)
-  await switchboard.start(MODULES_URL)
+  await switchboard.start(PRINTER_URL)
 
   assert.deepEqual(log.ranIds, ['webrtc-camera'])
   const mjpeg = switchboard.state.snapIns.find(snapIn => snapIn.id === 'mjpeg-camera')
@@ -128,37 +128,40 @@ test('a snap-in built only for the other UI is not listed at all', async () => {
     snapInFiles: { 'mainsail-only.mjs': snapInModule({ id: 'mainsail-only', uis: ['mainsail'], setup: log.setupFor('mainsail-only') }) }
   })
   const switchboard = createSwitchboard(host)
-  await switchboard.start(MODULES_URL)
+  await switchboard.start(PRINTER_URL)
 
   assert.deepEqual(log.ranIds, [])
   assert.deepEqual(switchboard.state.snapIns, [])
 })
 
 test('a missing snap-in folder is no snap-ins, and a broken one fails the load without throwing', async () => {
-  const emptyHost = { ...fakeHost({ adapter: fluiddAdapter }), fetch: async () => ({ status: 404, ok: false }) }
+  const emptyHost = fakeHost({ adapter: fluiddAdapter, connected: { printerUrl: 'http://no-folder.local:7125' } })
   const emptyBoard = createSwitchboard(emptyHost)
-  await emptyBoard.start(MODULES_URL)
+  await emptyBoard.start(PRINTER_URL)
   assert.equal(emptyBoard.state.phase, 'ready')
   assert.deepEqual(emptyBoard.state.snapIns, [])
 
-  const brokenHost = { ...fakeHost({ adapter: fluiddAdapter }), fetch: async () => ({ status: 500, ok: false }) }
+  const brokenHost = withListFolder(fakeHost({ adapter: fluiddAdapter }), async () => { throw { code: 500, message: 'Internal Server Error' } })
   const brokenBoard = createSwitchboard(brokenHost)
-  await brokenBoard.start(MODULES_URL)
+  await brokenBoard.start(PRINTER_URL)
   assert.equal(brokenBoard.state.phase, 'failed')
-  assert.match(brokenBoard.state.loadProblem, /answered 500/)
+  assert.match(brokenBoard.state.loadProblem, /Internal Server Error/)
   assert.equal(brokenHost.notices[0].kind, 'error')
 })
 
 test('a load that failed is tried again on the next start', async () => {
   const log = setupLog()
-  const answers = [{ status: 500, ok: false }]
+  const failures = [{ code: 500, message: 'Internal Server Error' }]
   const host = fakeHost({ adapter: fluiddAdapter, snapInFiles: { 'retry.mjs': snapInModule({ id: 'retry', setup: log.setupFor('retry') }) } })
-  const listFolder = host.fetch
-  const switchboard = createSwitchboard({ ...host, fetch: async (...request) => answers.shift() ?? listFolder(...request) })
+  const { listFolder } = host.connection
+  const switchboard = createSwitchboard(withListFolder(host, async function failOnce (path) {
+    if (failures.length > 0) throw failures.shift()
+    return listFolder(path)
+  }))
 
-  await switchboard.start(MODULES_URL)
+  await switchboard.start(PRINTER_URL)
   assert.equal(switchboard.state.phase, 'failed')
-  await switchboard.start(MODULES_URL)
+  await switchboard.start(PRINTER_URL)
   assert.equal(switchboard.state.phase, 'ready')
   assert.equal(switchboard.state.loadProblem, null)
   assert.deepEqual(log.ranIds, ['retry'])

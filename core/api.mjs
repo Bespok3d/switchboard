@@ -9,6 +9,7 @@ import { SETTING_KEY, isKebabName } from './snap-in.mjs'
 import { setSnapInConfig } from './settings-changes.mjs'
 import { configValue } from './settings-store.mjs'
 import { failSnapIn, hasStopped } from './board.mjs'
+import { hostFetch, withLoginToken } from './moonraker-request.mjs'
 
 export function createSnapInApi (board, snapIn) {
   return Object.freeze({
@@ -16,6 +17,8 @@ export function createSnapInApi (board, snapIn) {
     addTile: tile => addTile(board, snapIn, tile),
     patchTile: (sharedName, patcher) => patchTile(board, snapIn, sharedName, patcher),
     get printer () { return board.host.printerState() },
+    get moonrakerUrl () { return hasStopped(board, snapIn) ? null : board.state.printerUrl },
+    moonrakerFetch: (path, request) => moonrakerFetch(board, snapIn, path, request),
     gcode: script => sendGcode(board, snapIn, script),
     notify: message => notifyFromSnapIn(board, snapIn, message),
     settings: Object.freeze({
@@ -39,6 +42,16 @@ function stoppedError (snapIn) {
 function sendGcode (board, snapIn, script) {
   if (hasStopped(board, snapIn)) return Promise.reject(stoppedError(snapIn))
   return board.host.connection.gcodeScript(script)
+}
+
+// A snap-in runs from its text and has no address of its own, so it reaches Moonraker at the
+// address and with the login of the UI's own connection. The stop check comes again after the token
+// arrives: a switch while it was asked for must not send the request on.
+async function moonrakerFetch (board, snapIn, path, request) {
+  refuseWhenStopped(board, snapIn)
+  const requestUrl = await withLoginToken(board.host.connection, `${board.state.printerUrl}/${path}`)
+  refuseWhenStopped(board, snapIn)
+  return hostFetch(board.host)(requestUrl, request)
 }
 
 function notifyFromSnapIn (board, snapIn, message) {

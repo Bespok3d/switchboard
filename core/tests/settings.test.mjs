@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createSwitchboard, fluiddAdapter } from '../index.mjs'
 import { configValue, normalizeSettings, readSettings, withPathValue } from '../settings-store.mjs'
-import { MODULES_URL, fakeDatabase, fakeHost, snapInModule } from './fake-host.mjs'
+import { PRINTER_URL, fakeDatabase, fakeHost, snapInModule } from './fake-host.mjs'
 
 const brightnessSchema = [
   { key: 'brightness', label: 'Brightness', type: 'number', default: 50 },
@@ -27,8 +27,8 @@ test('a snap-in setting survives a page reload through the Moonraker database', 
     })
   }
 
-  await createSwitchboard(fakeHost({ adapter: fluiddAdapter, database, snapInFiles })).start(MODULES_URL)
-  await createSwitchboard(fakeHost({ adapter: fluiddAdapter, database, snapInFiles })).start(MODULES_URL)
+  await createSwitchboard(fakeHost({ adapter: fluiddAdapter, database, snapInFiles })).start(PRINTER_URL)
+  await createSwitchboard(fakeHost({ adapter: fluiddAdapter, database, snapInFiles })).start(PRINTER_URL)
 
   assert.deepEqual(seen, [50, 80, 80, 80])
   assert.deepEqual(database.writes[0], { namespace: 'switchboard', key: 'config.lamp.brightness', value: 80 })
@@ -52,7 +52,7 @@ test('a snap-in reads its default when nothing is saved, and cannot save under a
         }
       })
     }
-  })).start(MODULES_URL)
+  })).start(PRINTER_URL)
 
   assert.deepEqual(results, { mirrored: false, unknown: undefined, badKey: '"a.b" is not a valid setting name.' })
   assert.deepEqual(database.writes, [])

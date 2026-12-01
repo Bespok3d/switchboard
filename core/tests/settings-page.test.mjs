@@ -4,13 +4,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createSwitchboard, fluiddAdapter, mainsailAdapter } from '../index.mjs'
-import { MODULES_URL, allNodes, createElement, fakeDatabase, fakeHost, snapInModule } from './fake-host.mjs'
+import { PRINTER_URL, allNodes, createElement, fakeDatabase, fakeHost, snapInModule } from './fake-host.mjs'
 
 function noSetup () {}
 
 async function renderedPage (adapter, snapInFiles, database = fakeDatabase()) {
   const switchboard = createSwitchboard(fakeHost({ adapter, snapInFiles, database }))
-  await switchboard.start(MODULES_URL)
+  await switchboard.start(PRINTER_URL)
   return { switchboard, database, page: () => switchboard.settingsPage.render(createElement) }
 }
 
@@ -73,7 +73,7 @@ test('a write that fails is told to the user and changes nothing on the page', a
   const host = fakeHost({ adapter: fluiddAdapter, snapInFiles: twoCameras, database })
   const switchboard = createSwitchboard(host)
   const page = () => switchboard.settingsPage.render(createElement)
-  await switchboard.start(MODULES_URL)
+  await switchboard.start(PRINTER_URL)
 
   const keyBefore = rowControl(page(), 'MJPEG camera').data.key
   await rowControl(page(), 'MJPEG camera').data.on.change(false)
@@ -86,14 +86,14 @@ test('a blank or wrong number is told to the user, saves nothing and redraws the
   const host = fakeHost({ adapter: fluiddAdapter, snapInFiles: twoCameras })
   const switchboard = createSwitchboard(host)
   const fpsField = () => rowControl(switchboard.settingsPage.render(createElement), 'WebRTC camera: Frames per second')
-  await switchboard.start(MODULES_URL)
+  await switchboard.start(PRINTER_URL)
 
   const keyBefore = fpsField().data.key
   await fpsField().data.on.change('  ')
   await fpsField().data.on.change('fast')
   assert.notEqual(fpsField().data.key, keyBefore)
   assert.equal(fpsField().data.props.value, 30)
-  assert.deepEqual(host.connection.writes, [])
+  assert.deepEqual(host.database.writes, [])
   assert.deepEqual(host.notices.map(notice => notice.message), ['Frames per second needs a number.', 'Frames per second needs a number.'])
 })
 

@@ -6,10 +6,31 @@ import assert from 'node:assert/strict'
 import { describeSnapIn, errorText, rejectDuplicateIds } from '../snap-in.mjs'
 import { capabilityPicks, selectSnapIns } from '../selection.mjs'
 import { sharedTileNames, uiTileName } from '../tile-map.mjs'
-import { importModules, listModuleFiles } from '../loader.mjs'
-import { MODULES_URL, snapInModule } from './fake-host.mjs'
+import { SNAP_IN_FOLDER, importModules, listModuleFiles } from '../loader.mjs'
+import { PRINTER_URL, snapInModule } from './fake-host.mjs'
 
 function noSetup () {}
+
+function listingConnection (files) {
+  return { listFolder: async () => ({ dirs: [], files }) }
+}
+
+// Reads every file's text as its URL, and runs it as an empty module.
+function recordingReader (requestToken) {
+  const fetchedUrls = []
+  const fetchOptions = []
+  return {
+    fetchedUrls,
+    fetchOptions,
+    connection: { requestToken: async () => requestToken },
+    fetchFn: async function recordUrl (fileUrl, options) {
+      fetchedUrls.push(fileUrl)
+      fetchOptions.push(options)
+      return { ok: true, status: 200, text: async () => fileUrl }
+    },
+    importFn: async () => ({})
+  }
+}
 
 function described (file, snapIn) {
   return describeSnapIn({ file, module: snapInModule({ setup: noSetup, ...snapIn }) }, 'fluidd')
@@ -70,24 +91,54 @@ test('every shared tile has a name in both UIs', () => {
   assert.throws(() => uiTileName('toString', 'fluidd'), /Unknown shared tile "toString"/)
 })
 
-test('only .mjs files of the folder listing are loaded, sorted by name, with a cache bust', async () => {
-  const listing = [
-    { name: 'b.mjs', type: 'file', mtime: 'Tue' },
-    { name: 'notes.txt', type: 'file', mtime: 'Tue' },
-    { name: 'folder.mjs', type: 'directory', mtime: 'Tue' },
-    { name: 'a b.mjs', type: 'file', mtime: 'Mon' }
-  ]
-  const files = await listModuleFiles(async () => ({ status: 200, ok: true, json: async () => listing }), MODULES_URL)
-  assert.deepEqual(files, [{ name: 'a b.mjs', mtime: 'Mon' }, { name: 'b.mjs', mtime: 'Tue' }])
+test('only .mjs files of the folder listing are loaded, sorted by name, from the UI\'s Moonraker address', async () => {
+  const askedPaths = []
+  const connection = {
+    listFolder: async function recordPath (path) {
+      askedPaths.push(path)
+      return { dirs: [{ dirname: 'folder.mjs' }], files: [{ filename: 'b.mjs' }, { filename: 'notes.txt' }, { filename: 'a b.mjs' }] }
+    }
+  }
+  const fileNames = await listModuleFiles(connection)
+  assert.deepEqual(askedPaths, [SNAP_IN_FOLDER])
+  assert.deepEqual(fileNames, ['a b.mjs', 'b.mjs'])
 
-  const askedUrls = []
-  await importModules(async function recordUrl (moduleUrl) { askedUrls.push(moduleUrl); return {} }, MODULES_URL, files, 3)
-  assert.deepEqual(askedUrls, [`${MODULES_URL}a%20b.mjs?v=Mon&load=3`, `${MODULES_URL}b.mjs?v=Tue&load=3`])
+  const reader = recordingReader(null)
+  await importModules(reader, PRINTER_URL, fileNames)
+  assert.deepEqual(reader.fetchedUrls, [
+    `${PRINTER_URL}/server/files/${SNAP_IN_FOLDER}/a%20b.mjs`,
+    `${PRINTER_URL}/server/files/${SNAP_IN_FOLDER}/b.mjs`
+  ])
+  assert.deepEqual(reader.fetchOptions, [{ cache: 'no-store' }, { cache: 'no-store' }], 'never the browser\'s copy of an older file')
+})
+
+test('a printer with logins on gets a one-use token with each file download', async () => {
+  const reader = recordingReader('one/use+token')
+  await importModules(reader, PRINTER_URL, ['camera.mjs'])
+  assert.deepEqual(reader.fetchedUrls, [`${PRINTER_URL}/server/files/${SNAP_IN_FOLDER}/camera.mjs?token=one%2Fuse%2Btoken`])
+})
+
+test('a file the printer refuses fails only that snap-in, and the error never shows the token', async () => {
+  const reader = {
+    ...recordingReader('secret-token'),
+    fetchFn: async () => ({ ok: false, status: 401 })
+  }
+  const [loadedFile] = await importModules(reader, PRINTER_URL, ['camera.mjs'])
+  assert.equal(loadedFile.file, 'camera.mjs')
+  assert.match(loadedFile.error.message, /camera\.mjs answered 401/)
+  assert.doesNotMatch(loadedFile.error.message, /secret-token|server\/files/)
 })
 
 test('a folder listing that is not a list is an error', async () => {
-  await assert.rejects(listModuleFiles(async () => ({ status: 200, ok: true, json: async () => ({}) }), MODULES_URL),
-    /did not answer with a file list/)
+  await assert.rejects(listModuleFiles({ listFolder: async () => ({}) }), /did not answer with a file list/)
+})
+
+test('only Moonraker\'s missing-folder answer reads as no snap-ins; any other refusal fails the load', async () => {
+  const missing = { listFolder: async () => { throw { code: 400, message: `Directory does not exist (${SNAP_IN_FOLDER})` } } }
+  assert.deepEqual(await listModuleFiles(missing), [])
+
+  const refused = { code: 400, message: 'Invalid path' }
+  await assert.rejects(listModuleFiles({ listFolder: async () => { throw refused } }), error => error === refused)
 })
 
 test('an error reads as its message, also when a UI rejects with a plain record or nothing', () => {
@@ -109,7 +160,11 @@ test('a snap-in that wins one capability but loses another gives its win to the 
 })
 
 test('file name order is by code point, the same in every browser language', async () => {
-  const listing = [{ name: 'mjpeg.mjs', type: 'file' }, { name: 'Webcam.mjs', type: 'file' }]
-  const files = await listModuleFiles(async () => ({ status: 200, ok: true, json: async () => listing }), MODULES_URL)
-  assert.deepEqual(files.map(file => file.name), ['Webcam.mjs', 'mjpeg.mjs'])
+  const fileNames = await listModuleFiles(listingConnection([{ filename: 'mjpeg.mjs' }, { filename: 'Webcam.mjs' }]))
+  assert.deepEqual(fileNames, ['Webcam.mjs', 'mjpeg.mjs'])
+})
+
+test('hidden files are never loaded, like the ._ copies a Mac leaves next to a file', async () => {
+  const fileNames = await listModuleFiles(listingConnection([{ filename: '._camera.mjs' }, { filename: '.draft.mjs' }, { filename: 'camera.mjs' }]))
+  assert.deepEqual(fileNames, ['camera.mjs'])
 })

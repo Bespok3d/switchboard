@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { containersToSave, createSwitchboard, dashboardContainers, fluiddAdapter, mainsailAdapter, panelTitle, panelsToSave, possiblePanelNames, registeredTileIds, resolveTile } from '../index.mjs'
 import { uiTileName } from '../tile-map.mjs'
 import { dropSnapIn, registerPatcher } from '../tiles.mjs'
-import { MODULES_URL, createElement, fakeDatabase, fakeHost, snapInModule } from './fake-host.mjs'
+import { PRINTER_URL, createElement, fakeDatabase, fakeHost, snapInModule } from './fake-host.mjs'
 
 const UI_CASES = [
   { adapter: fluiddAdapter, tileId: 'switchboard-hello-card', toolheadName: 'toolhead-card', localKey: 'ToolheadCard' },
@@ -26,7 +26,7 @@ function toolheadPatchingSnapIn (patcher) {
 async function startedHost (adapter, snapInFiles) {
   const host = fakeHost({ adapter, snapInFiles })
   const switchboard = createSwitchboard(host)
-  await switchboard.start(MODULES_URL)
+  await switchboard.start(PRINTER_URL)
   return { host, switchboard }
 }
 
@@ -154,7 +154,7 @@ test('a snap-in that failed cannot add a tile afterwards', async () => {
     }
   })
   const switchboard = createSwitchboard(host)
-  const starting = switchboard.start(MODULES_URL)
+  const starting = switchboard.start(PRINTER_URL)
   await new Promise(resolve => setImmediate(resolve))
 
   resolveTile(host.registry, 'toolhead-card', { ToolheadCard: { name: 'OwnToolhead' } })
@@ -190,7 +190,7 @@ test('a snap-in that failed cannot send G-code, save a setting or show a notice 
     }
   })
   const switchboard = createSwitchboard(host)
-  const starting = switchboard.start(MODULES_URL)
+  const starting = switchboard.start(PRINTER_URL)
   await new Promise(resolve => setImmediate(resolve))
 
   resolveTile(host.registry, 'toolhead-card', { ToolheadCard: { name: 'OwnToolhead' } })

@@ -6,10 +6,12 @@
   tiles and settings. Before, the first printer's snap-ins stayed on the page and could still send
   G-code, now to the new printer.
 - A snap-in's `setup` may return a `stop` function, called when the snap-in leaves the page.
-- A printer's `/ui-modules/` folder needs a CORS header, so a page served by another printer can
-  load its snap-ins after a switch.
-- Snap-ins now load for a printer behind a proxy path. Before, the path was dropped and the
-  snap-ins were looked for in the wrong place.
+- Snap-ins now load through the UI's own Moonraker connection, with its address and login, from
+  the printer's `config/bespok3d/moonraker/ui-modules/` folder. Any printer the UI can talk to
+  loads its snap-ins, behind a proxy or on any port, with no web server setup.
+- A snap-in runs from its text, so it can import only full URLs, never a file next to it.
+- A snap-in reaches the printer's Moonraker through `api.moonrakerUrl` and `api.moonrakerFetch`,
+  with the UI's own login, so it also works on a printer with Moonraker logins on.
 
 ## 0.1.0-pre.2
 

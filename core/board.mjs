@@ -13,7 +13,7 @@ export function createBoard (host) {
     host,
     state: host.vue.observable({
       phase: 'idle',
-      modulesUrl: null,
+      printerUrl: null,
       loadNumber: 0,
       snapIns: [],
       settings: emptySettings(),

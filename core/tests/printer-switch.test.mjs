@@ -1,15 +1,16 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 // SPDX-License-Identifier: GPL-3.0-only
 // After a printer switch the page must show what a direct connection to the new printer shows:
-// nothing of the old printer's snap-ins is left, and the new printer's come from its own host.
+// nothing of the old printer's snap-ins is left, and the new printer's come from that printer.
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createSwitchboard, fluiddAdapter, registeredTileIds, resolveTile } from '../index.mjs'
-import { MODULES_URL, fakeDatabase, fakeHost, snapInModule } from './fake-host.mjs'
+import { SNAP_IN_FOLDER } from '../loader.mjs'
+import { PRINTER_URL, fakeDatabase, fakeHost, snapInModule } from './fake-host.mjs'
 
-const FIRST_PRINTER_URL = MODULES_URL
-const SECOND_PRINTER_URL = 'http://second-printer.local/ui-modules/'
+const FIRST_PRINTER_URL = PRINTER_URL
+const SECOND_PRINTER_URL = 'http://second-printer.local:7125'
 const ownToolhead = { name: 'OwnToolhead' }
 
 // Each printer has its own snap-ins and its own settings, and both have a file of the same name.
@@ -20,7 +21,7 @@ function twoPrinters () {
     [FIRST_PRINTER_URL]: fakeDatabase({ switchboard: { config: { camera: { fps: 30 } } } }),
     [SECOND_PRINTER_URL]: fakeDatabase({ switchboard: { config: { lamp: { color: 'red' } } } })
   }
-  const connected = { modulesUrl: FIRST_PRINTER_URL }
+  const connected = { printerUrl: FIRST_PRINTER_URL }
   const host = fakeHost({
     adapter: fluiddAdapter,
     snapInFiles: {
@@ -35,7 +36,8 @@ function twoPrinters () {
         'common.mjs': recordedSnapIn(journal, 'common', function addNothing () {})
       }
     },
-    database: printerConnection(databases, connected)
+    database: printerConnection(databases, connected),
+    connected
   })
   return { host, databases, connected, journal, switchboard: createSwitchboard(host) }
 }
@@ -60,19 +62,48 @@ function recordedSnapIn (journal, snapInId, addToPage) {
 
 function printerConnection (databases, connected) {
   return {
-    getItem: (...request) => databases[connected.modulesUrl].getItem(...request),
-    postItem: (...request) => databases[connected.modulesUrl].postItem(...request),
-    gcodeScript: script => databases[connected.modulesUrl].gcodeScript(script)
+    getItem: (...request) => databases[connected.printerUrl].getItem(...request),
+    postItem: (...request) => databases[connected.printerUrl].postItem(...request),
+    gcodeScript: script => databases[connected.printerUrl].gcodeScript(script)
   }
 }
 
-async function switchTo (printers, modulesUrl) {
-  printers.connected.modulesUrl = modulesUrl
-  await printers.switchboard.start(modulesUrl)
+async function switchTo (printers, printerUrl) {
+  printers.connected.printerUrl = printerUrl
+  await printers.switchboard.start(printerUrl)
 }
 
 function requestsAfter (host, requestCount) {
   return host.requests.slice(requestCount)
+}
+
+// The files a load asked for in one way (listed, fetched or imported), in name order, since files
+// load side by side.
+function requestedFiles (requests, action) {
+  return requests
+    .filter(request => request.action === action)
+    .map(request => request.file ?? request.path)
+    .sort()
+}
+
+// The same host, with every download from the first printer waiting until the test opens the gate.
+function holdFirstPrinterFiles (host) {
+  const gate = {}
+  const opened = new Promise(resolve => { gate.open = resolve })
+  gate.reached = new Promise(resolve => { gate.arrive = resolve })
+  const fetchFile = host.fetch
+  return {
+    gate,
+    heldHost: {
+      ...host,
+      fetch: async function holdFirstPrinter (fileUrl, ...options) {
+        if (!fileUrl.startsWith(FIRST_PRINTER_URL)) return fetchFile(fileUrl, ...options)
+        gate.arrive()
+        await opened
+        return fetchFile(fileUrl, ...options)
+      }
+    }
+  }
 }
 
 test('after a switch to another printer nothing of the first printer is left, and the new one\'s snap-ins come from its host', async () => {
@@ -91,9 +122,9 @@ test('after a switch to another printer nothing of the first printer is left, an
   assert.deepEqual(switchboard.state.snapIns.map(snapIn => [snapIn.id, snapIn.status]), [['common', 'running'], ['lamp', 'running']])
   assert.deepEqual(switchboard.state.settings.config, { lamp: { color: 'red' } })
   const secondPrinterRequests = requestsAfter(host, requestCount)
-  assert.ok(secondPrinterRequests.includes(SECOND_PRINTER_URL), 'the second printer\'s folder is listed')
-  assert.ok(secondPrinterRequests.some(url => url.includes('lamp.mjs')), 'the second printer\'s own file is imported')
-  assert.ok(secondPrinterRequests.every(url => url.startsWith(SECOND_PRINTER_URL)), 'every file comes from the second printer')
+  assert.ok(secondPrinterRequests.every(request => request.printerUrl === SECOND_PRINTER_URL), 'everything comes from the second printer')
+  assert.deepEqual(requestedFiles(secondPrinterRequests, 'list'), [SNAP_IN_FOLDER], 'the second printer\'s folder is listed')
+  assert.deepEqual(requestedFiles(secondPrinterRequests, 'import'), ['common.mjs', 'lamp.mjs'], 'its own files run')
   assert.deepEqual(journal.setups, ['camera', 'common', 'common', 'lamp'])
 })
 
@@ -109,16 +140,17 @@ test('a snap-in of the printer switched away from cannot reach the new printer, 
   await assert.rejects(firstApis.common.gcode('G28'), /has stopped/)
   await assert.rejects(firstApis.common.settings.set('speed', 1), /has stopped/)
   assert.throws(() => firstApis.camera.addTile({ name: 'late', title: 'Late', component: {} }), /has stopped/)
+  assert.equal(firstApis.common.moonrakerUrl, null, 'it is not handed the new printer\'s address')
+  assert.equal(journal.apis.common.moonrakerUrl, SECOND_PRINTER_URL)
   assert.deepEqual(databases[SECOND_PRINTER_URL].writes, [], 'nothing was sent to the second printer')
   await journal.apis.common.gcode('M115')
   assert.deepEqual(databases[SECOND_PRINTER_URL].writes, [{ gcode: 'M115' }], 'the second printer\'s own snap-in still works')
 })
 
-test('a switch back to the first printer shows only its snap-ins again, loaded fresh from its host', async () => {
+test('a switch back to the first printer shows only its snap-ins again, its files read and run again', async () => {
   const printers = twoPrinters()
   const { host, switchboard, journal } = printers
   await switchboard.start(FIRST_PRINTER_URL)
-  const firstVisitImports = host.requests.filter(url => url.includes('camera.mjs'))
   await switchTo(printers, SECOND_PRINTER_URL)
   const requestCount = host.requests.length
 
@@ -128,11 +160,10 @@ test('a switch back to the first printer shows only its snap-ins again, loaded f
   assert.deepEqual(registeredTileIds(host.registry), ['switchboard-camera-card'])
   assert.deepEqual(switchboard.state.settings.config, { camera: { fps: 30 } })
   const secondVisitRequests = requestsAfter(host, requestCount)
-  assert.ok(secondVisitRequests.includes(FIRST_PRINTER_URL), 'the first printer\'s folder is listed again')
-  assert.ok(secondVisitRequests.every(url => url.startsWith(FIRST_PRINTER_URL)))
-  const secondVisitImports = secondVisitRequests.filter(url => url.includes('camera.mjs'))
-  assert.equal(secondVisitImports.length, 1)
-  assert.notEqual(secondVisitImports[0], firstVisitImports[0], 'a new module URL, so the browser runs the module again')
+  assert.ok(secondVisitRequests.every(request => request.printerUrl === FIRST_PRINTER_URL))
+  assert.deepEqual(requestedFiles(secondVisitRequests, 'list'), [SNAP_IN_FOLDER], 'the first printer\'s folder is listed again')
+  assert.deepEqual(requestedFiles(secondVisitRequests, 'fetch'), ['camera.mjs', 'common.mjs'], 'its files are read again')
+  assert.deepEqual(requestedFiles(secondVisitRequests, 'import'), ['camera.mjs', 'common.mjs'], 'and run again')
   assert.deepEqual(journal.setups, ['camera', 'common', 'common', 'lamp', 'camera', 'common'])
 })
 
@@ -148,17 +179,10 @@ test('a reconnect to the same printer keeps its snap-ins running and runs no set
 test('a load the user switched away from while it ran is dropped', async () => {
   const printers = twoPrinters()
   const { host, journal } = printers
-  const gate = {}
-  const listFolder = host.fetch
-  const gatedBoard = createSwitchboard({
-    ...host,
-    fetch: async function holdFirstPrinter (modulesUrl, ...options) {
-      if (modulesUrl === FIRST_PRINTER_URL) await new Promise(resolve => { gate.open = resolve })
-      return listFolder(modulesUrl, ...options)
-    }
-  })
+  const { gate, heldHost } = holdFirstPrinterFiles(host)
+  const gatedBoard = createSwitchboard(heldHost)
   const firstLoad = gatedBoard.start(FIRST_PRINTER_URL)
-  await new Promise(resolve => setImmediate(resolve))
+  await gate.reached
 
   await switchTo({ ...printers, switchboard: gatedBoard }, SECOND_PRINTER_URL)
   gate.open()
@@ -190,7 +214,7 @@ test('a snap-in whose setup still runs when the user switches is stopped as its 
   const firstLoad = switchboard.start(FIRST_PRINTER_URL)
   await new Promise(resolve => setImmediate(resolve))
 
-  await switchboard.start(SECOND_PRINTER_URL)
+  await switchTo({ switchboard, connected: host.connected }, SECOND_PRINTER_URL)
   gate.open()
   await firstLoad
 
@@ -236,7 +260,7 @@ test('a settings save that ends after a switch leaves the new printer\'s setting
 
 test('a stop function that still sends G-code after a switch is refused, and nothing reaches the new printer', async () => {
   const databases = { [FIRST_PRINTER_URL]: fakeDatabase(), [SECOND_PRINTER_URL]: fakeDatabase() }
-  const connected = { modulesUrl: FIRST_PRINTER_URL }
+  const connected = { printerUrl: FIRST_PRINTER_URL }
   const lampOffSends = []
   const host = fakeHost({
     adapter: fluiddAdapter,
@@ -249,7 +273,8 @@ test('a stop function that still sends G-code after a switch is refused, and not
       })
     },
     filesByPrinter: { [SECOND_PRINTER_URL]: {} },
-    database: printerConnection(databases, connected)
+    database: printerConnection(databases, connected),
+    connected
   })
   const switchboard = createSwitchboard(host)
   await switchboard.start(FIRST_PRINTER_URL)
@@ -265,17 +290,10 @@ test('a stop function that still sends G-code after a switch is refused, and not
 test('a load still running when the snap-ins are stopped is dropped before the next printer starts', async () => {
   const printers = twoPrinters()
   const { host, journal } = printers
-  const gate = {}
-  const listFolder = host.fetch
-  const gatedBoard = createSwitchboard({
-    ...host,
-    fetch: async function holdFirstPrinter (modulesUrl, ...options) {
-      if (modulesUrl === FIRST_PRINTER_URL) await new Promise(resolve => { gate.open = resolve })
-      return listFolder(modulesUrl, ...options)
-    }
-  })
+  const { gate, heldHost } = holdFirstPrinterFiles(host)
+  const gatedBoard = createSwitchboard(heldHost)
   const firstLoad = gatedBoard.start(FIRST_PRINTER_URL)
-  await new Promise(resolve => setImmediate(resolve))
+  await gate.reached
 
   gatedBoard.stop()
   gate.open()
@@ -332,7 +350,7 @@ test('a slow setup that adds a tile after a switch is refused, and leaves no til
   const firstLoad = switchboard.start(FIRST_PRINTER_URL)
   await new Promise(resolve => setImmediate(resolve))
 
-  await switchboard.start(SECOND_PRINTER_URL)
+  await switchTo({ switchboard, connected: host.connected }, SECOND_PRINTER_URL)
   gate.open()
   await firstLoad
 

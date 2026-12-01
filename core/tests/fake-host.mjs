@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 // SPDX-License-Identifier: GPL-3.0-only
-// A host without a browser: the snap-in folder, the Moonraker database and the UI parts are plain
-// objects, so the tests run the real switchboard core end to end in node.
+// A host without a browser: the printers' snap-in files, the Moonraker database and the UI parts are
+// plain objects, so the tests run the real switchboard core end to end in node.
 
 import { createTileRegistry } from '../tiles.mjs'
 import { withPathValue } from '../settings-store.mjs'
+import { SNAP_IN_FOLDER } from '../loader.mjs'
 
-export const MODULES_URL = 'http://printer.local/ui-modules/'
+export const PRINTER_URL = 'http://printer.local:7125'
 
 export const plainVue = Object.freeze({ observable: state => state })
 
@@ -49,37 +50,73 @@ export function fakeDatabase (namespaces = {}) {
 }
 
 // `snapInFiles` maps a file name to its module, or to an Error the import throws. They are the
-// files of the printer at MODULES_URL; `filesByPrinter` maps more printers' snap-in folder URLs to
-// their files, so a test switches between printers. `requests` lists every URL fetched or imported.
-export function fakeHost ({ adapter, snapInFiles = {}, filesByPrinter = {}, database = fakeDatabase(), printer = {} }) {
+// files of the printer at PRINTER_URL; `filesByPrinter` maps more printers' Moonraker addresses to
+// their files. `connected.printerUrl` is the printer the UI's connection talks to, so a test
+// switches printers by changing it. `requests` lists every folder listed, file fetched and module
+// imported, with the printer each went to.
+export function fakeHost ({
+  adapter,
+  snapInFiles = {},
+  filesByPrinter = {},
+  database = fakeDatabase(),
+  printer = {},
+  connected = { printerUrl: PRINTER_URL },
+  requestToken = null
+}) {
   const notices = []
   const requests = []
-  const printers = { [MODULES_URL]: snapInFiles, ...filesByPrinter }
+  const printers = { [PRINTER_URL]: snapInFiles, ...filesByPrinter }
   return {
     vue: plainVue,
     registry: createTileRegistry(plainVue, adapter),
-    connection: database,
+    connection: {
+      getItem: (...request) => database.getItem(...request),
+      postItem: (...request) => database.postItem(...request),
+      gcodeScript: script => database.gcodeScript(script),
+      listFolder: async function listFolder (path) {
+        requests.push({ printerUrl: connected.printerUrl, action: 'list', path })
+        if (!Object.hasOwn(printers, connected.printerUrl)) throw { code: 400, message: `Directory does not exist (${path})` }
+        return { dirs: [], files: Object.keys(printers[connected.printerUrl]).map(listedFile) }
+      },
+      requestToken: async () => requestToken
+    },
+    connected,
+    database,
     notify: function notify (message, kind) { notices.push({ message, kind }) },
     notices,
     requests,
     printerState: () => printer,
     frames: { tile: 'frame' },
     parts: fakeParts,
-    fetch: async function fetchListing (modulesUrl) {
-      requests.push(modulesUrl)
-      if (!Object.hasOwn(printers, modulesUrl)) return { status: 404, ok: false }
-      const listing = Object.keys(printers[modulesUrl]).map(name => ({ name, type: 'file', mtime: 'Mon, 01 Dec 2026 10:00:00 GMT' }))
-      return { status: 200, ok: true, json: async () => listing }
+    fetch: async function fetchFile (fileUrl) {
+      const { printerUrl, file } = snapInFileOf(fileUrl)
+      requests.push({ printerUrl, action: 'fetch', file, url: fileUrl })
+      if (!Object.hasOwn(printers[printerUrl] ?? {}, file)) return { ok: false, status: 404 }
+      return { ok: true, status: 200, text: async () => fileUrl }
     },
-    importModule: async function importModule (moduleUrl) {
-      requests.push(moduleUrl)
-      const fileUrl = new URL(moduleUrl)
-      const file = decodeURIComponent(fileUrl.pathname.split('/').pop())
-      const snapInFile = printers[new URL('.', fileUrl).href]?.[file]
+    // The fake file's text is its own URL, so the import knows which printer's file it runs.
+    importSource: async function importSource (sourceText) {
+      const { printerUrl, file } = snapInFileOf(sourceText)
+      requests.push({ printerUrl, action: 'import', file })
+      const snapInFile = printers[printerUrl][file]
       if (snapInFile instanceof Error) throw snapInFile
       return snapInFile
     }
   }
+}
+
+// The same host with another folder listing, so a test makes the listing fail or wait.
+export function withListFolder (host, listFolder) {
+  return { ...host, connection: { ...host.connection, listFolder } }
+}
+
+function listedFile (filename) {
+  return { filename, modified: 1764583200, size: 100, permissions: 'rw' }
+}
+
+function snapInFileOf (fileUrl) {
+  const [printerUrl, filePart] = fileUrl.split(`/server/files/${SNAP_IN_FOLDER}/`)
+  return { printerUrl, file: decodeURIComponent(filePart.split('?')[0]) }
 }
 
 export function snapInModule (snapIn) {

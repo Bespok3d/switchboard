@@ -1,20 +1,22 @@
-From c954ed60338450ab0e6a2b216af3075ce82d63ef Mon Sep 17 00:00:00 2001
+From cf3423b5c421ba2ed7b922fb6c0ba3abb5fa7648 Mon Sep 17 00:00:00 2001
 From: Lucio <unlucio@gmail.com>
 Date: Tue, 1 Dec 2026 03:42:09 +0100
-Subject: [PATCH 1/3] feat(switchboard): load the snap-ins once Moonraker is
+Subject: [PATCH 1/4] feat(switchboard): load the snap-ins once Moonraker is
  connected
 
 ---
- src/main.ts                        |  6 ++-
- src/switchboard/index.ts           | 68 ++++++++++++++++++++++++++++++
- src/switchboard/registry.ts        |  9 ++++
- src/types/moonraker/DatabaseRPC.ts | 46 ++++++++++++++++++++
- src/types/moonraker/PrinterRPC.ts  |  9 ++++
- src/types/moonraker/index.ts       |  3 +-
- 6 files changed, 138 insertions(+), 3 deletions(-)
+ src/main.ts                           |  6 ++-
+ src/switchboard/index.ts              | 73 +++++++++++++++++++++++++++
+ src/switchboard/registry.ts           |  9 ++++
+ src/types/moonraker/DatabaseRPC.ts    | 46 +++++++++++++++++
+ src/types/moonraker/FileManagerRPC.ts | 28 ++++++++++
+ src/types/moonraker/PrinterRPC.ts     |  9 ++++
+ src/types/moonraker/index.ts          |  4 +-
+ 7 files changed, 172 insertions(+), 3 deletions(-)
  create mode 100644 src/switchboard/index.ts
  create mode 100644 src/switchboard/registry.ts
  create mode 100644 src/types/moonraker/DatabaseRPC.ts
+ create mode 100644 src/types/moonraker/FileManagerRPC.ts
 
 diff --git a/src/main.ts b/src/main.ts
 index afe3dbc..54f3bde 100644
@@ -46,10 +48,10 @@ index afe3dbc..54f3bde 100644
 +})
 diff --git a/src/switchboard/index.ts b/src/switchboard/index.ts
 new file mode 100644
-index 0000000..effbfd4
+index 0000000..dcf84e4
 --- /dev/null
 +++ b/src/switchboard/index.ts
-@@ -0,0 +1,68 @@
+@@ -0,0 +1,73 @@
 +// SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 +// SPDX-License-Identifier: GPL-3.0-only
 +// Hands Mainsail's own socket, notices, printer state and components to the switchboard core,
@@ -60,7 +62,7 @@ index 0000000..effbfd4
 +import store from '@/store'
 +import Panel from '@/components/ui/Panel.vue'
 +import SettingsRow from '@/components/settings/SettingsRow.vue'
-+import { createSwitchboard, printerModulesUrl } from './core/index.mjs'
++import { createSwitchboard } from './core/index.mjs'
 +import { switchboardRegistry } from './registry'
 +
 +const switchboard = createSwitchboard({
@@ -71,6 +73,9 @@ index 0000000..effbfd4
 +        postItem: (namespace, key, value) =>
 +            Vue.$socket.emitAndWait('server.database.post_item', { namespace, key, value }),
 +        gcodeScript: (script) => Vue.$socket.emitAndWait('printer.gcode.script', { script }),
++        listFolder: (path) => Vue.$socket.emitAndWait('server.files.get_directory', { path }),
++        // Mainsail connects only to printers that need no login.
++        requestToken: () => Promise.resolve(null),
 +    },
 +    notify,
 +    printerState: () => store.state.printer,
@@ -101,14 +106,16 @@ index 0000000..effbfd4
 +    store.watch(
 +        (state) => state.socket?.isConnected === true,
 +        function startWhenConnected(isConnected) {
-+            if (isConnected) switchboard.start(connectedPrinterModulesUrl())
++            if (isConnected) switchboard.start(moonrakerHttpUrl())
 +        },
 +        { immediate: true }
 +    )
 +}
 +
-+function connectedPrinterModulesUrl() {
-+    return printerModulesUrl(store.getters['socket/getUrl'], window.location.href)
++// Mainsail keeps the printer's address without a scheme; snap-ins get it whole, as in Fluidd.
++function moonrakerHttpUrl(): string {
++    const scheme = store.state.socket?.protocol === 'wss' ? 'https' : 'http'
++    return `${scheme}:${store.getters['socket/getUrl']}`
 +}
 +
 +function notify(message: string, kind: 'info' | 'error') {
@@ -185,6 +192,40 @@ index 0000000..6d873fb
 +        value: unknown
 +    }>
 +}
+diff --git a/src/types/moonraker/FileManagerRPC.ts b/src/types/moonraker/FileManagerRPC.ts
+new file mode 100644
+index 0000000..97162ea
+--- /dev/null
++++ b/src/types/moonraker/FileManagerRPC.ts
+@@ -0,0 +1,28 @@
++/**
++ * File Manager RPC Interface
++ *
++ * These endpoints list and manage the files Moonraker serves from its roots.
++ *
++ * @see https://moonraker.readthedocs.io/en/latest/external_api/file_manager/
++ */
++export interface FileManagerRPC {
++    /**
++     * Returns the folders and files directly inside a folder.
++     * A folder that does not exist answers with a 400 error.
++     */
++    'server.files.get_directory': (params: {
++        /** The folder, starting with its root, e.g. "config/subfolder" */
++        path: string
++        /** Also return the metadata of gcode files */
++        extended?: boolean
++    }) => Promise<{
++        /** The folders inside the folder */
++        dirs: { dirname: string; modified: number; size: number; permissions: string }[]
++        /** The files inside the folder */
++        files: { filename: string; modified: number; size: number; permissions: string }[]
++        /** The disk usage of the root, in bytes; Moonraker sends it only for some roots */
++        disk_usage?: { total: number; used: number; free: number }
++        /** The root the folder belongs to */
++        root_info: { name: string; permissions: string }
++    }>
++}
 diff --git a/src/types/moonraker/PrinterRPC.ts b/src/types/moonraker/PrinterRPC.ts
 index 59c8586..824c4f5 100644
 --- a/src/types/moonraker/PrinterRPC.ts
@@ -204,20 +245,24 @@ index 59c8586..824c4f5 100644
 +    }) => Promise<string>
  }
 diff --git a/src/types/moonraker/index.ts b/src/types/moonraker/index.ts
-index e4b3e67..3b5e415 100644
+index e4b3e67..3f4178f 100644
 --- a/src/types/moonraker/index.ts
 +++ b/src/types/moonraker/index.ts
-@@ -29,11 +29,12 @@
+@@ -29,11 +29,13 @@
  import type { ServerRPC } from './ServerRPC'
  import type { PrinterRPC } from './PrinterRPC'
  import type { MachineRPC } from './MachineRPC'
 +import type { DatabaseRPC } from './DatabaseRPC'
++import type { FileManagerRPC } from './FileManagerRPC'
  
  /**
   * Combined Moonraker RPC Interface containing all method categories.
   */
 -export interface MoonrakerRPCInterface extends ServerRPC, PrinterRPC, MachineRPC {}
-+export interface MoonrakerRPCInterface extends ServerRPC, PrinterRPC, MachineRPC, DatabaseRPC {}
++export interface MoonrakerRPCInterface extends ServerRPC, PrinterRPC, MachineRPC, DatabaseRPC, FileManagerRPC {}
  
  /**
   * Union type of all available RPC method names.
+-- 
+2.54.0 (Apple Git-157)
+
