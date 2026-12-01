@@ -7,7 +7,8 @@ import { describeUiPlugin, errorText, rejectDuplicateIds } from '../ui-plugin.mj
 import { capabilityPicks, selectUiPlugins } from '../selection.mjs'
 import { sharedTileNames, uiTileName } from '../tile-map.mjs'
 import { UI_PLUGIN_FOLDER, importModules, listModuleFiles } from '../loader.mjs'
-import { PRINTER_URL, uiPluginModule } from './fake-host.mjs'
+import { SWITCHBOARD_VERSION } from '../version.mjs'
+import { PRINTER_URL, oldUiPluginModule, uiPluginModule } from './fake-host.mjs'
 
 function noMount () {}
 
@@ -32,6 +33,9 @@ function recordingReader (requestToken) {
   }
 }
 
+const [CURRENT_MAJOR, CURRENT_MINOR, CURRENT_PATCH] = SWITCHBOARD_VERSION.split(/[.-]/)
+const NEXT_PATCH_VERSION = `${CURRENT_MAJOR}.${CURRENT_MINOR}.${Number(CURRENT_PATCH) + 1}`
+
 function described (file, uiPlugin) {
   return describeUiPlugin({ file, module: uiPluginModule({ onMount: noMount, ...uiPlugin }) }, 'fluidd')
 }
@@ -45,7 +49,12 @@ const UI_PLUGIN_PROBLEMS = [
   [{ id: 'cam', onUnmount: 'later' }, 'Its onUnmount must be a function.'],
   [{ id: 'cam', title: 7 }, 'Its title must be text.'],
   [{ id: 'cam', settings: [{ key: 'fps', label: 'FPS', type: 'number', default: '30' }] }, 'Its settings must be a list of { key, label, type, default } with unique keys.'],
-  [{ id: 'cam', settings: [{ key: 'fps', label: 'FPS', type: 'number', default: 30 }, { key: 'fps', label: 'Again', type: 'number', default: 1 }] }, 'Its settings must be a list of { key, label, type, default } with unique keys.']
+  [{ id: 'cam', settings: [{ key: 'fps', label: 'FPS', type: 'number', default: 30 }, { key: 'fps', label: 'Again', type: 'number', default: 1 }] }, 'Its settings must be a list of { key, label, type, default } with unique keys.'],
+  [{ id: 'cam', minSwitchboardVersion: '>=0.1.0' }, "Its minSwitchboardVersion must be a version like '0.1.0'."],
+  [{ id: 'cam', minSwitchboardVersion: 1 }, "Its minSwitchboardVersion must be a version like '0.1.0'."],
+  [{ id: 'cam', minSwitchboardVersion: '99.0.0' }, `It needs Switchboard 99.0.0 or newer. This UI has Switchboard ${SWITCHBOARD_VERSION}.`],
+  [{ id: 'cam', minSwitchboardVersion: NEXT_PATCH_VERSION }, `It needs Switchboard ${NEXT_PATCH_VERSION} or newer. This UI has Switchboard ${SWITCHBOARD_VERSION}.`],
+  [{ id: 'cam', minSwitchboardVersion: '99.0.0', settings: [{ key: 'mode', label: 'Mode', type: 'select', default: 'a' }] }, `It needs Switchboard 99.0.0 or newer. This UI has Switchboard ${SWITCHBOARD_VERSION}.`]
 ]
 
 UI_PLUGIN_PROBLEMS.forEach(function testProblem ([uiPlugin, problem]) {
@@ -58,6 +67,44 @@ UI_PLUGIN_PROBLEMS.forEach(function testProblem ([uiPlugin, problem]) {
 
 test('a file without a default export is refused', () => {
   assert.equal(describeUiPlugin({ file: 'empty.mjs', module: {} }, 'fluidd').problem, 'It has no default export.')
+})
+
+function describedOld (uiPlugin) {
+  return describeUiPlugin({ file: 'old.mjs', module: oldUiPluginModule(uiPlugin) }, 'fluidd')
+}
+
+test('a UI plugin that needs a newer Switchboard is refused only by the UI it is built for', () => {
+  const mainsailOnly = { id: 'cam', uis: ['mainsail'], onMount: noMount, minSwitchboardVersion: '99.0.0' }
+  assert.equal(describeUiPlugin({ file: 'cam.mjs', module: uiPluginModule(mainsailOnly) }, 'fluidd'), undefined)
+})
+
+test('an old setup file with a mistyped version is refused for its version', () => {
+  const entry = describedOld({ id: 'cam', setup: noMount, minSwitchboardVersion: 'v0.1.0' })
+  assert.equal(entry.problem, "Its minSwitchboardVersion must be a version like '0.1.0'.")
+})
+
+test('a UI plugin for the other UI that needs a newer Switchboard is left alone, whatever its shape', () => {
+  const mainsailOnly = { id: 'Cam', uis: ['mainsail'], minSwitchboardVersion: '99.0.0' }
+  assert.equal(describeUiPlugin({ file: 'cam.mjs', module: uiPluginModule(mainsailOnly) }, 'fluidd'), undefined)
+})
+
+test('a UI plugin that needs this Switchboard or an older one runs', () => {
+  assert.equal(described('cam.mjs', { id: 'cam', minSwitchboardVersion: SWITCHBOARD_VERSION }).status, 'waiting')
+  assert.equal(described('cam.mjs', { id: 'cam', minSwitchboardVersion: '0.0.1' }).status, 'waiting')
+})
+
+test('a file that names no version still runs, with or without the old setup', () => {
+  assert.equal(describedOld({ id: 'cam', onMount: noMount }).status, 'waiting')
+  assert.equal(describedOld({ id: 'cam', setup: noMount }).status, 'waiting')
+})
+
+test('the old setup runs only for a file that names a version from before onMount', () => {
+  assert.equal(describedOld({ id: 'cam', setup: noMount, minSwitchboardVersion: '0.1.0-pre.3' }).status, 'waiting')
+  assert.equal(describedOld({ id: 'cam', setup: noMount, minSwitchboardVersion: '0.1.0-pre.4' }).problem, 'It has no onMount function.')
+})
+
+test('an old setup file with an onUnmount that is not a function is refused for it', () => {
+  assert.equal(describedOld({ id: 'cam', setup: noMount, onUnmount: 'later' }).problem, 'Its onUnmount must be a function.')
 })
 
 test('a valid UI plugin takes its id as title when it has none', () => {

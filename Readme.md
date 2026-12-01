@@ -33,6 +33,7 @@ export default {
   title: 'Hello', // optional, shown in settings; the id when left out
   capabilities: ['camera'], // may be []; of two ui-plugins with one capability, the user picks one
   uis: ['fluidd', 'mainsail'], // the UIs it runs in
+  minSwitchboardVersion: '0.1.0-pre.6', // the oldest Switchboard it runs on
   settings: [
     // optional; shown in settings, saved in the Moonraker database
     { key: 'fps', label: 'Frames per second', type: 'number', default: 30 },
@@ -47,6 +48,9 @@ export default {
   },
 };
 ```
+
+`minSwitchboardVersion` is required. A UI whose Switchboard is older lists the ui-plugin under UI
+plugins with the reason, and does not run it.
 
 `onMount` runs when the ui-plugin joins the page, and may be async. `onUnmount` runs when it leaves
 the page: when the user switches to another printer, or when the ui-plugin fails. It must clear the

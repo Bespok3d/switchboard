@@ -4,7 +4,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createSwitchboard, fluiddAdapter } from '../index.mjs'
-import { PRINTER_URL, fakeDatabase, fakeHost, mountLog, uiPluginModule, withListFolder } from './fake-host.mjs'
+import { PRINTER_URL, fakeDatabase, fakeHost, mountLog, oldUiPluginModule, uiPluginModule, withListFolder } from './fake-host.mjs'
 
 test('UI plugins run one at a time in file name order', async () => {
   const log = mountLog()
@@ -69,7 +69,7 @@ test('a file that fails to import or breaks the export rules is listed, and the 
     uiPluginFiles: {
       'a-syntax.mjs': new SyntaxError('Unexpected token'),
       'b-no-mount.mjs': uiPluginModule({ id: 'no-mount' }),
-      'c-old-setup.mjs': uiPluginModule({ id: 'old-setup', setup: log.mountFor('old-setup') }),
+      'c-old-setup.mjs': oldUiPluginModule({ id: 'old-setup', setup: log.mountFor('old-setup') }),
       'd-fine.mjs': uiPluginModule({ id: 'fine', onMount: log.mountFor('fine') })
     }
   })

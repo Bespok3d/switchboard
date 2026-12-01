@@ -3,15 +3,22 @@
 // What a ui-plugin file must export, and the entry the switchboard keeps for each file it found.
 // A file that breaks the rules becomes an entry with a problem, never an exception.
 
+import { upgradeOldUiPlugin } from './old-ui-plugins.mjs'
+import { SWITCHBOARD_VERSION, compareVersions, isVersionText } from './version.mjs'
+
 const KEBAB_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/
 export const SETTING_KEY = /^[A-Za-z][A-Za-z0-9_-]*$/
 const SETTING_TYPES = ['boolean', 'string', 'number']
 
-const UI_PLUGIN_RULES = Object.freeze([
-  { holds: hasDefaultExport, problem: 'It has no default export.' },
+// Checked before the shape: a file for a newer Switchboard may use a shape this one does not know.
+const FORMAT_RULES = Object.freeze([
+  { holds: hasVersionText, problem: "Its minSwitchboardVersion must be a version like '0.1.0'." },
+  { holds: hasUiList, problem: 'Its uis must be a list of UI names.' }
+])
+
+const SHAPE_RULES = Object.freeze([
   { holds: hasKebabId, problem: 'Its id must be lower-case words joined by dashes.' },
   { holds: hasKebabCapabilities, problem: 'Its capabilities must be a list of lower-case words joined by dashes.' },
-  { holds: hasUiList, problem: 'Its uis must be a list of UI names.' },
   { holds: hasOnMount, problem: 'It has no onMount function.' },
   { holds: hasOnUnmountFunction, problem: 'Its onUnmount must be a function.' },
   { holds: hasTextTitle, problem: 'Its title must be text.' },
@@ -26,9 +33,15 @@ export function isKebabName (candidate) {
 export function describeUiPlugin (loadedFile, uiName) {
   if (loadedFile.error) return invalidUiPlugin(loadedFile.file, `It could not be loaded: ${errorText(loadedFile.error)}`)
 
-  const uiPlugin = loadedFile.module?.default
-  const problem = UI_PLUGIN_RULES.find(rule => !rule.holds(uiPlugin))?.problem
-  if (problem) return invalidUiPlugin(loadedFile.file, problem)
+  const authorExport = loadedFile.module?.default
+  if (!hasDefaultExport(authorExport)) return invalidUiPlugin(loadedFile.file, 'It has no default export.')
+
+  const uiPlugin = upgradeOldUiPlugin(authorExport)
+  const formatProblem = firstProblem(FORMAT_RULES, uiPlugin)
+  if (formatProblem) return invalidUiPlugin(loadedFile.file, formatProblem)
+  if (needsNewerSwitchboard(uiPlugin)) return describeNewerUiPlugin(loadedFile.file, uiPlugin, uiName)
+  const shapeProblem = firstProblem(SHAPE_RULES, uiPlugin)
+  if (shapeProblem) return invalidUiPlugin(loadedFile.file, shapeProblem)
   if (!uiPlugin.uis.includes(uiName)) return undefined
 
   return Object.freeze({
@@ -45,33 +58,23 @@ export function describeUiPlugin (loadedFile, uiName) {
 
 // Bound to the file's own export, so `this` in the hooks is the object its author wrote.
 function lifecycleOf (uiPlugin) {
-  if (isSetupOnly(uiPlugin)) return setupLifecycle(uiPlugin)
   return {
     onMount: uiPlugin.onMount.bind(uiPlugin),
     onUnmount: uiPlugin.onUnmount?.bind(uiPlugin)
   }
 }
 
-// A file written before onMount exports setup(api), which may return its stop function. It still
-// runs, so a user keeps an old ui-plugin working. Every mount describes the file again, so the
-// stop function kept here belongs to this mount alone. A half-moved file may already export
-// onUnmount: it runs after the stop function.
-function setupLifecycle (uiPlugin) {
-  const mountedSetup = { stop: undefined }
-  return {
-    onMount: mountWithSetup.bind(null, uiPlugin, mountedSetup),
-    onUnmount: unmountSetupMount.bind(null, uiPlugin, mountedSetup)
-  }
+function firstProblem (rules, uiPlugin) {
+  return rules.find(rule => !rule.holds(uiPlugin))?.problem
 }
 
-async function mountWithSetup (uiPlugin, mountedSetup, api) {
-  const stop = await uiPlugin.setup(api)
-  if (typeof stop === 'function') mountedSetup.stop = stop.bind(uiPlugin)
+function describeNewerUiPlugin (file, uiPlugin, uiName) {
+  if (!uiPlugin.uis.includes(uiName)) return undefined
+  return invalidUiPlugin(file, `It needs Switchboard ${uiPlugin.minSwitchboardVersion} or newer. This UI has Switchboard ${SWITCHBOARD_VERSION}.`)
 }
 
-async function unmountSetupMount (uiPlugin, mountedSetup) {
-  await mountedSetup.stop?.()
-  await uiPlugin.onUnmount?.()
+function needsNewerSwitchboard (uiPlugin) {
+  return uiPlugin.minSwitchboardVersion !== undefined && compareVersions(uiPlugin.minSwitchboardVersion, SWITCHBOARD_VERSION) > 0
 }
 
 // The first file to claim an id keeps it, in file name order, so the outcome never depends on
@@ -121,12 +124,8 @@ function hasUiList (uiPlugin) {
   return Array.isArray(uiPlugin.uis) && uiPlugin.uis.every(uiName => typeof uiName === 'string')
 }
 
-function isSetupOnly (uiPlugin) {
-  return uiPlugin.onMount === undefined && typeof uiPlugin.setup === 'function'
-}
-
 function hasOnMount (uiPlugin) {
-  return typeof uiPlugin.onMount === 'function' || isSetupOnly(uiPlugin)
+  return typeof uiPlugin.onMount === 'function'
 }
 
 function hasOnUnmountFunction (uiPlugin) {
@@ -142,6 +141,11 @@ function hasValidSettings (uiPlugin) {
   if (!Array.isArray(uiPlugin.settings) || !uiPlugin.settings.every(isSettingField)) return false
   const keys = uiPlugin.settings.map(field => field.key)
   return new Set(keys).size === keys.length
+}
+
+// A file that names no version was written before the field existed; old-ui-plugins.mjs keeps it running.
+function hasVersionText (uiPlugin) {
+  return uiPlugin.minSwitchboardVersion === undefined || isVersionText(uiPlugin.minSwitchboardVersion)
 }
 
 function isSettingField (field) {

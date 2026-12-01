@@ -6,7 +6,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createSwitchboard, fluiddAdapter, resolveTile } from '../index.mjs'
-import { PRINTER_URL, fakeDatabase, fakeHost, uiPluginModule } from './fake-host.mjs'
+import { PRINTER_URL, fakeDatabase, fakeHost, oldUiPluginModule, uiPluginModule } from './fake-host.mjs'
 
 const ownToolhead = { name: 'OwnToolhead' }
 
@@ -184,7 +184,7 @@ test('a file that exports only the old setup still runs on its own export, and t
   const host = fakeHost({
     adapter: fluiddAdapter,
     uiPluginFiles: {
-      'old.mjs': uiPluginModule({
+      'old.mjs': oldUiPluginModule({
         id: 'old',
         setup: function startTimerOnThis (api) {
           mountedApis.push(api)
@@ -206,7 +206,7 @@ test('a file that exports only the old setup still runs on its own export, and t
 test('an old setup that returns no stop function is unmounted without error', async () => {
   const host = fakeHost({
     adapter: fluiddAdapter,
-    uiPluginFiles: { 'old.mjs': uiPluginModule({ id: 'old', setup: async function mountOnly () {} }) }
+    uiPluginFiles: { 'old.mjs': oldUiPluginModule({ id: 'old', setup: async function mountOnly () {} }) }
   })
   const switchboard = createSwitchboard(host)
   await switchboard.start(PRINTER_URL)
@@ -222,7 +222,7 @@ test('each mount of an old setup file gets its own stop function, called once', 
   const host = fakeHost({
     adapter: fluiddAdapter,
     uiPluginFiles: {
-      'old.mjs': uiPluginModule({
+      'old.mjs': oldUiPluginModule({
         id: 'old',
         setup: function numberedSetup () {
           const mountNumber = mountNumbers.length + 1
@@ -246,7 +246,7 @@ test('an old setup file that already exports onUnmount runs it after the stop fu
   const host = fakeHost({
     adapter: fluiddAdapter,
     uiPluginFiles: {
-      'half-moved.mjs': uiPluginModule({
+      'half-moved.mjs': oldUiPluginModule({
         id: 'half-moved',
         setup: function returnStop () { return unmountSteps.push.bind(unmountSteps, 'stop') },
         onUnmount: function recordUnmount () { unmountSteps.push('onUnmount') }

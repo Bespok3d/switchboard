@@ -6,6 +6,7 @@
 import { createTileRegistry } from '../tiles.mjs'
 import { withPathValue } from '../settings-store.mjs'
 import { UI_PLUGIN_FOLDER } from '../loader.mjs'
+import { SWITCHBOARD_VERSION } from '../version.mjs'
 
 export const PRINTER_URL = 'http://printer.local:7125'
 
@@ -120,6 +121,11 @@ function uiPluginFileOf (fileUrl) {
 }
 
 export function uiPluginModule (uiPlugin) {
+  return oldUiPluginModule({ minSwitchboardVersion: SWITCHBOARD_VERSION, ...uiPlugin })
+}
+
+// A file written before ui-plugins named the Switchboard they need.
+export function oldUiPluginModule (uiPlugin) {
   return { default: { capabilities: [], uis: ['fluidd', 'mainsail'], ...uiPlugin } }
 }
 

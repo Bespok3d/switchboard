@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-pre.6
+
+- A ui-plugin now names the oldest Switchboard it runs on, in `minSwitchboardVersion`. A UI whose
+  Switchboard is older lists the ui-plugin under UI plugins with the reason, and does not run it.
+
 ## 0.1.0-pre.5
 
 - Switchboard is now a package that Fluidd and Mainsail install: the patch series imports the
