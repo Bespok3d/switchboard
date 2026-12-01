@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 // SPDX-License-Identifier: GPL-3.0-only
-// The tiles both UIs ship, under one shared name, so a snap-in patches "toolhead" once and the
+// The tiles both UIs ship, under one shared name, so a ui-plugin patches "toolhead" once and the
 // patch lands on Fluidd's card and on Mainsail's panel alike. Fluidd draws the extruder controls
 // inside its toolhead card, so "extruder" names that card there.
 

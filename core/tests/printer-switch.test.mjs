@@ -1,22 +1,22 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 // SPDX-License-Identifier: GPL-3.0-only
 // After a printer switch the page must show what a direct connection to the new printer shows:
-// nothing of the old printer's snap-ins is left, and the new printer's come from that printer.
+// nothing of the old printer's ui-plugins is left, and the new printer's come from that printer.
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createSwitchboard, fluiddAdapter, registeredTileIds, resolveTile } from '../index.mjs'
-import { SNAP_IN_FOLDER } from '../loader.mjs'
-import { PRINTER_URL, fakeDatabase, fakeHost, snapInModule } from './fake-host.mjs'
+import { UI_PLUGIN_FOLDER } from '../loader.mjs'
+import { PRINTER_URL, fakeDatabase, fakeHost, uiPluginModule } from './fake-host.mjs'
 
 const FIRST_PRINTER_URL = PRINTER_URL
 const SECOND_PRINTER_URL = 'http://second-printer.local:7125'
 const ownToolhead = { name: 'OwnToolhead' }
 
-// Each printer has its own snap-ins and its own settings, and both have a file of the same name.
+// Each printer has its own ui-plugins and its own settings, and both have a file of the same name.
 // The connection talks to whichever printer the UI is connected to now, like the UI's own socket.
 function twoPrinters () {
-  const journal = { setups: [], stops: [], apis: {} }
+  const journal = { mounts: [], unmounts: [], apis: {} }
   const databases = {
     [FIRST_PRINTER_URL]: fakeDatabase({ switchboard: { config: { camera: { fps: 30 } } } }),
     [SECOND_PRINTER_URL]: fakeDatabase({ switchboard: { config: { lamp: { color: 'red' } } } })
@@ -24,16 +24,16 @@ function twoPrinters () {
   const connected = { printerUrl: FIRST_PRINTER_URL }
   const host = fakeHost({
     adapter: fluiddAdapter,
-    snapInFiles: {
-      'camera.mjs': recordedSnapIn(journal, 'camera', addTileAndPatchToolhead),
-      'common.mjs': recordedSnapIn(journal, 'common', function addNothing () {})
+    uiPluginFiles: {
+      'camera.mjs': recordedUiPlugin(journal, 'camera', addTileAndPatchToolhead),
+      'common.mjs': recordedUiPlugin(journal, 'common', function addNothing () {})
     },
     filesByPrinter: {
       [SECOND_PRINTER_URL]: {
-        'lamp.mjs': recordedSnapIn(journal, 'lamp', function addLampTile (api) {
+        'lamp.mjs': recordedUiPlugin(journal, 'lamp', function addLampTile (api) {
           api.addTile({ name: 'lamp', title: 'Lamp', component: {} })
         }),
-        'common.mjs': recordedSnapIn(journal, 'common', function addNothing () {})
+        'common.mjs': recordedUiPlugin(journal, 'common', function addNothing () {})
       }
     },
     database: printerConnection(databases, connected),
@@ -47,16 +47,16 @@ function addTileAndPatchToolhead (api) {
   api.patchTile('toolhead', component => ({ extends: component, name: 'CameraToolhead' }))
 }
 
-// The snap-in keeps its api, like a timer or a handler would, and its setup returns a stop.
-function recordedSnapIn (journal, snapInId, addToPage) {
-  return snapInModule({
-    id: snapInId,
-    setup: function recordSetup (api) {
-      journal.setups.push(snapInId)
-      journal.apis[snapInId] = api
+// The ui-plugin keeps its api, like a timer or a handler would, and has an onUnmount.
+function recordedUiPlugin (journal, uiPluginId, addToPage) {
+  return uiPluginModule({
+    id: uiPluginId,
+    onMount: function recordMount (api) {
+      journal.mounts.push(uiPluginId)
+      journal.apis[uiPluginId] = api
       addToPage(api)
-      return function recordStop () { journal.stops.push(snapInId) }
-    }
+    },
+    onUnmount: function recordUnmount () { journal.unmounts.push(uiPluginId) }
   })
 }
 
@@ -106,7 +106,7 @@ function holdFirstPrinterFiles (host) {
   }
 }
 
-test('after a switch to another printer nothing of the first printer is left, and the new one\'s snap-ins come from its host', async () => {
+test('after a switch to another printer nothing of the first printer is left, and the new one\'s UI plugins come from its host', async () => {
   const printers = twoPrinters()
   const { host, switchboard, journal } = printers
   await switchboard.start(FIRST_PRINTER_URL)
@@ -116,19 +116,19 @@ test('after a switch to another printer nothing of the first printer is left, an
 
   await switchTo(printers, SECOND_PRINTER_URL)
 
-  assert.deepEqual(journal.stops, ['camera', 'common'], 'every snap-in of the first printer is stopped')
+  assert.deepEqual(journal.unmounts, ['camera', 'common'], 'every UI plugin of the first printer is unmounted')
   assert.deepEqual(registeredTileIds(host.registry), ['switchboard-lamp-card'])
   assert.equal(resolveTile(host.registry, 'toolhead-card', { ToolheadCard: ownToolhead }), 'toolhead-card', 'the UI\'s own tile is back')
-  assert.deepEqual(switchboard.state.snapIns.map(snapIn => [snapIn.id, snapIn.status]), [['common', 'running'], ['lamp', 'running']])
+  assert.deepEqual(switchboard.state.uiPlugins.map(uiPlugin => [uiPlugin.id, uiPlugin.status]), [['common', 'running'], ['lamp', 'running']])
   assert.deepEqual(switchboard.state.settings.config, { lamp: { color: 'red' } })
   const secondPrinterRequests = requestsAfter(host, requestCount)
   assert.ok(secondPrinterRequests.every(request => request.printerUrl === SECOND_PRINTER_URL), 'everything comes from the second printer')
-  assert.deepEqual(requestedFiles(secondPrinterRequests, 'list'), [SNAP_IN_FOLDER], 'the second printer\'s folder is listed')
+  assert.deepEqual(requestedFiles(secondPrinterRequests, 'list'), [UI_PLUGIN_FOLDER], 'the second printer\'s folder is listed')
   assert.deepEqual(requestedFiles(secondPrinterRequests, 'import'), ['common.mjs', 'lamp.mjs'], 'its own files run')
-  assert.deepEqual(journal.setups, ['camera', 'common', 'common', 'lamp'])
+  assert.deepEqual(journal.mounts, ['camera', 'common', 'common', 'lamp'])
 })
 
-test('a snap-in of the printer switched away from cannot reach the new printer, even with a same-named file there', async () => {
+test('a UI plugin of the printer switched away from cannot reach the new printer, even with a same-named file there', async () => {
   const printers = twoPrinters()
   const { journal, databases } = printers
   await printers.switchboard.start(FIRST_PRINTER_URL)
@@ -144,10 +144,10 @@ test('a snap-in of the printer switched away from cannot reach the new printer, 
   assert.equal(journal.apis.common.moonrakerUrl, SECOND_PRINTER_URL)
   assert.deepEqual(databases[SECOND_PRINTER_URL].writes, [], 'nothing was sent to the second printer')
   await journal.apis.common.gcode('M115')
-  assert.deepEqual(databases[SECOND_PRINTER_URL].writes, [{ gcode: 'M115' }], 'the second printer\'s own snap-in still works')
+  assert.deepEqual(databases[SECOND_PRINTER_URL].writes, [{ gcode: 'M115' }], 'the second printer\'s own UI plugin still works')
 })
 
-test('a switch back to the first printer shows only its snap-ins again, its files read and run again', async () => {
+test('a switch back to the first printer shows only its UI plugins again, its files read and run again', async () => {
   const printers = twoPrinters()
   const { host, switchboard, journal } = printers
   await switchboard.start(FIRST_PRINTER_URL)
@@ -156,24 +156,24 @@ test('a switch back to the first printer shows only its snap-ins again, its file
 
   await switchTo(printers, FIRST_PRINTER_URL)
 
-  assert.deepEqual(journal.stops, ['camera', 'common', 'common', 'lamp'])
+  assert.deepEqual(journal.unmounts, ['camera', 'common', 'common', 'lamp'])
   assert.deepEqual(registeredTileIds(host.registry), ['switchboard-camera-card'])
   assert.deepEqual(switchboard.state.settings.config, { camera: { fps: 30 } })
   const secondVisitRequests = requestsAfter(host, requestCount)
   assert.ok(secondVisitRequests.every(request => request.printerUrl === FIRST_PRINTER_URL))
-  assert.deepEqual(requestedFiles(secondVisitRequests, 'list'), [SNAP_IN_FOLDER], 'the first printer\'s folder is listed again')
+  assert.deepEqual(requestedFiles(secondVisitRequests, 'list'), [UI_PLUGIN_FOLDER], 'the first printer\'s folder is listed again')
   assert.deepEqual(requestedFiles(secondVisitRequests, 'fetch'), ['camera.mjs', 'common.mjs'], 'its files are read again')
   assert.deepEqual(requestedFiles(secondVisitRequests, 'import'), ['camera.mjs', 'common.mjs'], 'and run again')
-  assert.deepEqual(journal.setups, ['camera', 'common', 'common', 'lamp', 'camera', 'common'])
+  assert.deepEqual(journal.mounts, ['camera', 'common', 'common', 'lamp', 'camera', 'common'])
 })
 
-test('a reconnect to the same printer keeps its snap-ins running and runs no setup again', async () => {
+test('a reconnect to the same printer keeps its UI plugins running and runs no onMount again', async () => {
   const printers = twoPrinters()
   const { switchboard, journal } = printers
   await Promise.all([switchboard.start(FIRST_PRINTER_URL), switchboard.start(FIRST_PRINTER_URL)])
   await switchboard.start(FIRST_PRINTER_URL)
-  assert.deepEqual(journal.setups, ['camera', 'common'])
-  assert.deepEqual(journal.stops, [])
+  assert.deepEqual(journal.mounts, ['camera', 'common'])
+  assert.deepEqual(journal.unmounts, [])
 })
 
 test('a load the user switched away from while it ran is dropped', async () => {
@@ -188,24 +188,24 @@ test('a load the user switched away from while it ran is dropped', async () => {
   gate.open()
   await firstLoad
 
-  assert.deepEqual(journal.setups, ['common', 'lamp'], 'no setup of the first printer ran')
+  assert.deepEqual(journal.mounts, ['common', 'lamp'], 'no onMount of the first printer ran')
   assert.deepEqual(registeredTileIds(host.registry), ['switchboard-lamp-card'])
-  assert.deepEqual(gatedBoard.state.snapIns.map(snapIn => snapIn.id), ['common', 'lamp'])
+  assert.deepEqual(gatedBoard.state.uiPlugins.map(uiPlugin => uiPlugin.id), ['common', 'lamp'])
   assert.deepEqual(gatedBoard.state.settings.config, { lamp: { color: 'red' } }, 'the first printer\'s settings never land')
 })
 
-test('a snap-in whose setup still runs when the user switches is stopped as its setup ends', async () => {
+test('a UI plugin whose onMount still runs when the user switches is unmounted once, as its onMount ends', async () => {
   const gate = {}
-  const stops = []
+  const unmounts = []
   const host = fakeHost({
     adapter: fluiddAdapter,
-    snapInFiles: {
-      'slow.mjs': snapInModule({
+    uiPluginFiles: {
+      'slow.mjs': uiPluginModule({
         id: 'slow',
-        setup: async function waitForSlowDevice () {
+        onMount: async function waitForSlowDevice () {
           await new Promise(resolve => { gate.open = resolve })
-          return function recordStop () { stops.push('slow') }
-        }
+        },
+        onUnmount: function recordUnmount () { unmounts.push('slow') }
       })
     },
     filesByPrinter: { [SECOND_PRINTER_URL]: {} }
@@ -215,25 +215,28 @@ test('a snap-in whose setup still runs when the user switches is stopped as its 
   await new Promise(resolve => setImmediate(resolve))
 
   await switchTo({ switchboard, connected: host.connected }, SECOND_PRINTER_URL)
+  assert.deepEqual(unmounts, [], 'not while its onMount still runs')
   gate.open()
   await firstLoad
+  assert.deepEqual(unmounts, ['slow'])
+  assert.deepEqual(switchboard.state.uiPlugins, [])
 
-  assert.deepEqual(stops, ['slow'])
-  assert.deepEqual(switchboard.state.snapIns, [])
+  switchboard.stop()
+  assert.deepEqual(unmounts, ['slow'], 'not again when the second printer is taken off the page')
 })
 
-test('stop takes every snap-in off the page', async () => {
+test('stop takes every UI plugin off the page', async () => {
   const printers = twoPrinters()
   const { host, switchboard, journal } = printers
   await switchboard.start(FIRST_PRINTER_URL)
 
   switchboard.stop()
 
-  assert.deepEqual(journal.stops, ['camera', 'common'])
+  assert.deepEqual(journal.unmounts, ['camera', 'common'])
   assert.deepEqual(registeredTileIds(host.registry), [])
   assert.equal(resolveTile(host.registry, 'toolhead-card', { ToolheadCard: ownToolhead }), 'toolhead-card')
   assert.equal(switchboard.state.phase, 'idle')
-  assert.deepEqual(switchboard.state.snapIns, [])
+  assert.deepEqual(switchboard.state.uiPlugins, [])
   assert.deepEqual(switchboard.state.settings.config, {})
 })
 
@@ -258,18 +261,18 @@ test('a settings save that ends after a switch leaves the new printer\'s setting
   assert.deepEqual(switchboard.state.settings.config, { lamp: { color: 'red' } })
 })
 
-test('a stop function that still sends G-code after a switch is refused, and nothing reaches the new printer', async () => {
+test('an onUnmount that still sends G-code after a switch is refused, and nothing reaches the new printer', async () => {
   const databases = { [FIRST_PRINTER_URL]: fakeDatabase(), [SECOND_PRINTER_URL]: fakeDatabase() }
   const connected = { printerUrl: FIRST_PRINTER_URL }
   const lampOffSends = []
+  const kept = {}
   const host = fakeHost({
     adapter: fluiddAdapter,
-    snapInFiles: {
-      'lamp.mjs': snapInModule({
+    uiPluginFiles: {
+      'lamp.mjs': uiPluginModule({
         id: 'lamp',
-        setup: function keepLampOn (api) {
-          return function turnLampOff () { lampOffSends.push(api.gcode('SET_LED LED=lamp WHITE=0')) }
-        }
+        onMount: function keepApi (api) { kept.api = api },
+        onUnmount: function turnLampOff () { lampOffSends.push(kept.api.gcode('SET_LED LED=lamp WHITE=0')) }
       })
     },
     filesByPrinter: { [SECOND_PRINTER_URL]: {} },
@@ -285,9 +288,9 @@ test('a stop function that still sends G-code after a switch is refused, and not
   assert.deepEqual(databases[SECOND_PRINTER_URL].writes, [])
 })
 
-// The UIs stop the snap-ins as soon as the printer address changes, and start the new printer's only
+// The UIs stop the ui-plugins as soon as the printer address changes, and start the new printer's only
 // once its socket is ready, so anything still running for the old printer ends in between.
-test('a load still running when the snap-ins are stopped is dropped before the next printer starts', async () => {
+test('a load still running when the UI plugins are stopped is dropped before the next printer starts', async () => {
   const printers = twoPrinters()
   const { host, journal } = printers
   const { gate, heldHost } = holdFirstPrinterFiles(host)
@@ -299,16 +302,16 @@ test('a load still running when the snap-ins are stopped is dropped before the n
   gate.open()
   await firstLoad
 
-  assert.deepEqual(journal.setups, [], 'no setup of the first printer ran')
-  assert.deepEqual(gatedBoard.state.snapIns, [])
+  assert.deepEqual(journal.mounts, [], 'no onMount of the first printer ran')
+  assert.deepEqual(gatedBoard.state.uiPlugins, [])
   assert.deepEqual(gatedBoard.state.settings.config, {})
   assert.equal(gatedBoard.state.phase, 'idle')
   await switchTo({ ...printers, switchboard: gatedBoard }, SECOND_PRINTER_URL)
-  assert.deepEqual(journal.setups, ['common', 'lamp'])
+  assert.deepEqual(journal.mounts, ['common', 'lamp'])
   assert.deepEqual(registeredTileIds(host.registry), ['switchboard-lamp-card'])
 })
 
-test('a settings save that ends after the snap-ins are stopped leaves the page as it is', async () => {
+test('a settings save that ends after the UI plugins are stopped leaves the page as it is', async () => {
   const printers = twoPrinters()
   const { switchboard, journal, databases } = printers
   await switchboard.start(FIRST_PRINTER_URL)
@@ -331,14 +334,14 @@ test('a settings save that ends after the snap-ins are stopped leaves the page a
   assert.deepEqual(switchboard.state.settings.config, { lamp: { color: 'red' } })
 })
 
-test('a slow setup that adds a tile after a switch is refused, and leaves no tile and no notice', async () => {
+test('a slow onMount that adds a tile after a switch is refused, and leaves no tile and no notice', async () => {
   const gate = {}
   const host = fakeHost({
     adapter: fluiddAdapter,
-    snapInFiles: {
-      'slow.mjs': snapInModule({
+    uiPluginFiles: {
+      'slow.mjs': uiPluginModule({
         id: 'slow',
-        setup: async function addTileWhenReady (api) {
+        onMount: async function addTileWhenReady (api) {
           await new Promise(resolve => { gate.open = resolve })
           api.addTile({ name: 'slow', title: 'Slow', component: {} })
         }
@@ -356,5 +359,5 @@ test('a slow setup that adds a tile after a switch is refused, and leaves no til
 
   assert.deepEqual(registeredTileIds(host.registry), [])
   assert.deepEqual(host.notices, [])
-  assert.deepEqual(switchboard.state.snapIns, [])
+  assert.deepEqual(switchboard.state.uiPlugins, [])
 })

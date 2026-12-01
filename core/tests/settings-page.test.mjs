@@ -4,12 +4,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createSwitchboard, fluiddAdapter, mainsailAdapter } from '../index.mjs'
-import { PRINTER_URL, allNodes, createElement, fakeDatabase, fakeHost, snapInModule } from './fake-host.mjs'
+import { PRINTER_URL, allNodes, createElement, fakeDatabase, fakeHost, uiPluginModule } from './fake-host.mjs'
 
-function noSetup () {}
+function noMount () {}
 
-async function renderedPage (adapter, snapInFiles, database = fakeDatabase()) {
-  const switchboard = createSwitchboard(fakeHost({ adapter, snapInFiles, database }))
+async function renderedPage (adapter, uiPluginFiles, database = fakeDatabase()) {
+  const switchboard = createSwitchboard(fakeHost({ adapter, uiPluginFiles, database }))
   await switchboard.start(PRINTER_URL)
   return { switchboard, database, page: () => switchboard.settingsPage.render(createElement) }
 }
@@ -23,27 +23,27 @@ function rowControl (pageNode, title) {
 }
 
 const twoCameras = {
-  'a-mjpeg.mjs': snapInModule({ id: 'mjpeg', title: 'MJPEG camera', capabilities: ['camera'], setup: noSetup }),
-  'b-webrtc.mjs': snapInModule({
+  'a-mjpeg.mjs': uiPluginModule({ id: 'mjpeg', title: 'MJPEG camera', capabilities: ['camera'], onMount: noMount }),
+  'b-webrtc.mjs': uiPluginModule({
     id: 'webrtc',
     title: 'WebRTC camera',
     capabilities: ['camera'],
     settings: [{ key: 'fps', label: 'Frames per second', type: 'number', default: 30 }],
-    setup: noSetup
+    onMount: noMount
   })
 }
 
-test('the page lists each snap-in with a switch, the camera pick, its settings and the reload note', async () => {
+test('the page lists each UI plugin with a switch, the camera pick, its settings and the reload note', async () => {
   const { page } = await renderedPage(fluiddAdapter, twoCameras)
   assert.deepEqual(rowTitles(page()), [
     'MJPEG camera',
     'WebRTC camera',
-    'Snap-in for camera',
+    'UI plugin for camera',
     'WebRTC camera: Frames per second',
     'Changes apply after a page reload.'
   ])
   assert.equal(rowControl(page(), 'MJPEG camera').tag, 'switch')
-  assert.deepEqual(rowControl(page(), 'Snap-in for camera').data.props.items,
+  assert.deepEqual(rowControl(page(), 'UI plugin for camera').data.props.items,
     [{ text: 'MJPEG camera', value: 'mjpeg' }, { text: 'WebRTC camera', value: 'webrtc' }])
 })
 
@@ -52,7 +52,7 @@ test('the switch and a setting each write to the database and show the stored va
 
   await rowControl(page(), 'MJPEG camera').data.on.change(false)
   assert.equal(rowControl(page(), 'MJPEG camera').data.props.inputValue, false)
-  assert.equal(rowTitles(page()).includes('Snap-in for camera'), false, 'no pick left with one camera on')
+  assert.equal(rowTitles(page()).includes('UI plugin for camera'), false, 'no pick left with one camera on')
 
   await rowControl(page(), 'WebRTC camera: Frames per second').data.on.change('15')
   await rowControl(page(), 'WebRTC camera: Frames per second').data.on.change('fast')
@@ -61,16 +61,16 @@ test('the switch and a setting each write to the database and show the stored va
   assert.deepEqual(database.namespaces.switchboard, { enabled: { mjpeg: false }, config: { webrtc: { fps: 15 } } })
 })
 
-test('the pick writes the chosen snap-in', async () => {
+test('the pick writes the chosen UI plugin', async () => {
   const { page, database } = await renderedPage(fluiddAdapter, twoCameras)
-  await rowControl(page(), 'Snap-in for camera').data.on.change('webrtc')
+  await rowControl(page(), 'UI plugin for camera').data.on.change('webrtc')
   assert.deepEqual(database.writes, [{ namespace: 'switchboard', key: 'picks.camera', value: 'webrtc' }])
-  assert.equal(rowControl(page(), 'Snap-in for camera').data.props.value, 'webrtc')
+  assert.equal(rowControl(page(), 'UI plugin for camera').data.props.value, 'webrtc')
 })
 
 test('a write that fails is told to the user and changes nothing on the page', async () => {
   const database = { ...fakeDatabase(), postItem: async () => { throw new Error('database is read-only') } }
-  const host = fakeHost({ adapter: fluiddAdapter, snapInFiles: twoCameras, database })
+  const host = fakeHost({ adapter: fluiddAdapter, uiPluginFiles: twoCameras, database })
   const switchboard = createSwitchboard(host)
   const page = () => switchboard.settingsPage.render(createElement)
   await switchboard.start(PRINTER_URL)
@@ -83,7 +83,7 @@ test('a write that fails is told to the user and changes nothing on the page', a
 })
 
 test('a blank or wrong number is told to the user, saves nothing and redraws the field', async () => {
-  const host = fakeHost({ adapter: fluiddAdapter, snapInFiles: twoCameras })
+  const host = fakeHost({ adapter: fluiddAdapter, uiPluginFiles: twoCameras })
   const switchboard = createSwitchboard(host)
   const fpsField = () => rowControl(switchboard.settingsPage.render(createElement), 'WebRTC camera: Frames per second')
   await switchboard.start(PRINTER_URL)
@@ -97,7 +97,7 @@ test('a blank or wrong number is told to the user, saves nothing and redraws the
   assert.deepEqual(host.notices.map(notice => notice.message), ['Frames per second needs a number.', 'Frames per second needs a number.'])
 })
 
-test('a snap-in that is not loaded shows why and has no switch', async () => {
+test('a UI plugin that is not loaded shows why and has no switch', async () => {
   const { page } = await renderedPage(fluiddAdapter, { 'broken.mjs': new Error('404 Not Found') })
   const row = allNodes(page()).find(node => node.tag === 'row')
   assert.equal(row.data.props.title, 'broken.mjs')
@@ -109,9 +109,10 @@ test('an empty folder says so, inside each UI\'s own settings frame', async () =
   const fluidd = await renderedPage(fluiddAdapter, {})
   const fluiddPage = fluidd.page()
   assert.equal(fluiddPage.children[0].tag, 'subheader')
-  assert.deepEqual(rowTitles(fluiddPage), ['No snap-ins installed.'])
+  assert.equal(fluiddPage.children[0].children, 'UI plugins')
+  assert.deepEqual(rowTitles(fluiddPage), ['No UI plugins installed.'])
 
   const mainsail = await renderedPage(mainsailAdapter, {})
   assert.equal(mainsail.page().tag, 'card')
-  assert.deepEqual(rowTitles(mainsail.page()), ['No snap-ins installed.'])
+  assert.deepEqual(rowTitles(mainsail.page()), ['No UI plugins installed.'])
 })

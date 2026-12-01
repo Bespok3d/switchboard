@@ -3,7 +3,7 @@
 // What is Mainsail's own about tiles and settings: a tile is a dashboard panel in a Panel, named in
 // the layout without its "-panel" suffix, and the settings page is a tab of the settings dialog.
 
-import { SNAP_IN_TILE_PREFIX, isSnapInTileId, registeredTileIds, registeredTileTitle } from '../tiles.mjs'
+import { UI_PLUGIN_TILE_PREFIX, isUiPluginTileId, registeredTileIds, registeredTileTitle } from '../tiles.mjs'
 import { withHiddenEntries } from '../layout.mjs'
 
 const PANEL_SUFFIX = '-panel'
@@ -19,7 +19,7 @@ export const mainsailAdapter = Object.freeze({
 })
 
 function tileComponentName (tileName) {
-  return `${SNAP_IN_TILE_PREFIX}${tileName}${PANEL_SUFFIX}`
+  return `${UI_PLUGIN_TILE_PREFIX}${tileName}${PANEL_SUFFIX}`
 }
 
 function frameTile ({ frame, componentName, title, content }) {
@@ -49,9 +49,9 @@ export function panelTitle (registry, panelName) {
 
 export function panelsToSave (registry, shownPanels, storedPanels) {
   const panelNames = possiblePanelNames(registry)
-  return withHiddenEntries(shownPanels, storedPanels ?? [], panel => isHiddenSnapInPanel(panel, panelNames))
+  return withHiddenEntries(shownPanels, storedPanels ?? [], panel => isHiddenUiPluginPanel(panel, panelNames))
 }
 
-function isHiddenSnapInPanel (panel, panelNames) {
-  return isSnapInTileId(panel?.name) && !panelNames.includes(panel.name)
+function isHiddenUiPluginPanel (panel, panelNames) {
+  return isUiPluginTileId(panel?.name) && !panelNames.includes(panel.name)
 }

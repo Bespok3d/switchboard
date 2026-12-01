@@ -1,7 +1,7 @@
-From 72db43bbc940550ec54b1b68cc50df6834580e59 Mon Sep 17 00:00:00 2001
+From 1b1101111669f5d8bdb5fee3ad7e90f099dc62ab Mon Sep 17 00:00:00 2001
 From: Lucio <unlucio@gmail.com>
 Date: Tue, 1 Dec 2026 03:37:00 +0100
-Subject: [PATCH 2/3] feat(switchboard): show snap-in tiles on the dashboard
+Subject: [PATCH 2/4] feat(switchboard): show ui-plugin tiles on the dashboard
 
 ---
  src/store/layout/mutations.ts |  3 ++-
@@ -9,14 +9,14 @@ Subject: [PATCH 2/3] feat(switchboard): show snap-in tiles on the dashboard
  2 files changed, 26 insertions(+), 7 deletions(-)
 
 diff --git a/src/store/layout/mutations.ts b/src/store/layout/mutations.ts
-index 534adb9..689b6ff 100644
+index 534adb9..3d2bf11 100644
 --- a/src/store/layout/mutations.ts
 +++ b/src/store/layout/mutations.ts
 @@ -3,6 +3,7 @@ import type { MutationTree } from 'vuex'
  import { createState } from './state'
  import type { LayoutConfig, LayoutState, LayoutContainer } from './types'
  import type { DiagnosticsCardContainer } from '../diagnostics/types'
-+import { isSnapInTileId } from '@/switchboard/core/index.mjs'
++import { isUiPluginTileId } from '@/switchboard/core/index.mjs'
  
  export const mutations = {
    /**
@@ -25,7 +25,7 @@ index 534adb9..689b6ff 100644
  
              currentLayout[containerKey] = [
 -              ...currentContainerComponents.filter(component => defaultComponentIds.includes(component.id)),
-+              ...currentContainerComponents.filter(component => defaultComponentIds.includes(component.id) || isSnapInTileId(component.id)),
++              ...currentContainerComponents.filter(component => defaultComponentIds.includes(component.id) || isUiPluginTileId(component.id)),
                ...defaultContainerComponents.filter(component => !currentComponentIds.includes(component.id))
              ]
            }

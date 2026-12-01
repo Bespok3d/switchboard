@@ -3,7 +3,7 @@
 // What is Fluidd's own about tiles and settings: a tile is a dashboard card in a CollapsableCard,
 // laid out in four containers, and the settings page is a section of cards under a subheader.
 
-import { SNAP_IN_TILE_PREFIX, isSnapInTileId } from '../tiles.mjs'
+import { UI_PLUGIN_TILE_PREFIX, isUiPluginTileId } from '../tiles.mjs'
 import { withHiddenEntries } from '../layout.mjs'
 
 export const fluiddAdapter = Object.freeze({
@@ -17,7 +17,7 @@ export const fluiddAdapter = Object.freeze({
 })
 
 function tileComponentName (tileName) {
-  return `${SNAP_IN_TILE_PREFIX}${tileName}-card`
+  return `${UI_PLUGIN_TILE_PREFIX}${tileName}-card`
 }
 
 function frameTile ({ frame, componentName, title, content }) {
@@ -34,13 +34,13 @@ function frameTile ({ frame, componentName, title, content }) {
 
 function settingsSection (createElement, parts, rows) {
   return createElement('div', [
-    createElement(parts.subheader, { attrs: { id: 'switchboard' } }, 'Switchboard'),
+    createElement(parts.subheader, { attrs: { id: 'switchboard' } }, 'UI plugins'),
     createElement(parts.card, { props: { elevation: 5 }, class: 'mb-4' }, rows)
   ])
 }
 
-// The dashboard layout lives in the Moonraker database and outlives the snap-ins that placed tiles
-// in it. A tile whose snap-in is gone is hidden, and a new tile starts at the end of the first column.
+// The dashboard layout lives in the Moonraker database and outlives the ui-plugins that placed tiles
+// in it. A tile whose ui-plugin is gone is hidden, and a new tile starts at the end of the first column.
 export function dashboardContainers (containers, tileIds) {
   const placedIds = containers.flat().map(entry => entry.id)
   const shownContainers = containers.map(container => container.filter(entry => isShownEntry(entry, tileIds)))
@@ -56,5 +56,5 @@ export function containersToSave (shownContainers, placedContainers, tileIds) {
 }
 
 function isShownEntry (entry, tileIds) {
-  return !isSnapInTileId(entry.id) || tileIds.includes(entry.id)
+  return !isUiPluginTileId(entry.id) || tileIds.includes(entry.id)
 }

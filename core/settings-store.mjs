@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 // SPDX-License-Identifier: GPL-3.0-only
 // The switchboard settings live in the Moonraker database, so they follow the printer and not the
-// browser. One namespace holds the on/off switches, the capability picks and each snap-in's config.
+// browser. One namespace holds the on/off switches, the capability picks and each ui-plugin's config.
 
 export const SETTINGS_NAMESPACE = 'switchboard'
 // Moonraker answers a missing namespace with HTTP 404, and its websocket turns every 404 into the
@@ -44,9 +44,9 @@ export function isPlainRecord (candidate) {
   return typeof candidate === 'object' && candidate !== null && !Array.isArray(candidate)
 }
 
-// A snap-in reads its stored value, or the default its settings list declares.
-export function configValue (settings, snapIn, key) {
-  const stored = Object.hasOwn(settings.config, snapIn.id) ? settings.config[snapIn.id] : {}
+// A ui-plugin reads its stored value, or the default its settings list declares.
+export function configValue (settings, uiPlugin, key) {
+  const stored = Object.hasOwn(settings.config, uiPlugin.id) ? settings.config[uiPlugin.id] : {}
   if (isPlainRecord(stored) && Object.hasOwn(stored, key)) return stored[key]
-  return snapIn.settingsSchema.find(field => field.key === key)?.default
+  return uiPlugin.settingsSchema.find(field => field.key === key)?.default
 }

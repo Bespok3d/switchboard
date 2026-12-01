@@ -1,65 +1,65 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 // SPDX-License-Identifier: GPL-3.0-only
-// Which snap-ins run: the user's on/off switch, and one pick among the snap-ins that offer the
-// same capability, so two camera snap-ins never fight over the camera tile.
+// Which ui-plugins run: the user's on/off switch, and one pick among the ui-plugins that offer the
+// same capability, so two camera ui-plugins never fight over the camera tile.
 
-export function isEnabled (settings, snapInId) {
-  return settings.enabled[snapInId] !== false
+export function isEnabled (settings, uiPluginId) {
+  return settings.enabled[uiPluginId] !== false
 }
 
-export function enabledProviders (snapIns, settings, capability) {
-  return snapIns.filter(snapIn =>
-    snapIn.status !== 'invalid' &&
-    isEnabled(settings, snapIn.id) &&
-    snapIn.capabilities.includes(capability))
+export function enabledProviders (uiPlugins, settings, capability) {
+  return uiPlugins.filter(uiPlugin =>
+    uiPlugin.status !== 'invalid' &&
+    isEnabled(settings, uiPlugin.id) &&
+    uiPlugin.capabilities.includes(capability))
 }
 
-export function allCapabilities (snapIns) {
-  return [...new Set(snapIns.flatMap(snapIn => snapIn.capabilities))].sort()
+export function allCapabilities (uiPlugins) {
+  return [...new Set(uiPlugins.flatMap(uiPlugin => uiPlugin.capabilities))].sort()
 }
 
-// A stored pick wins while its snap-in is installed and on; otherwise the first enabled provider,
+// A stored pick wins while its ui-plugin is installed and on; otherwise the first enabled provider,
 // in file name order, takes the capability.
-export function capabilityPicks (snapIns, settings) {
-  const candidates = snapIns.filter(snapIn => snapIn.status !== 'invalid' && isEnabled(settings, snapIn.id))
-  return settledPicks(candidates, settings, allCapabilities(snapIns))
+export function capabilityPicks (uiPlugins, settings) {
+  const candidates = uiPlugins.filter(uiPlugin => uiPlugin.status !== 'invalid' && isEnabled(settings, uiPlugin.id))
+  return settledPicks(candidates, settings, allCapabilities(uiPlugins))
 }
 
-// A snap-in that wins one capability but loses another does not run, so it gives its win back and
-// the picks are made again without it. Each round drops at least one snap-in, so it ends.
+// A ui-plugin that wins one capability but loses another does not run, so it gives its win back and
+// the picks are made again without it. Each round drops at least one ui-plugin, so it ends.
 function settledPicks (candidates, settings, capabilities) {
   const picks = picksAmong(candidates, settings, capabilities)
-  const halfWinners = candidates.filter(snapIn => winsSome(snapIn, picks) && !winsAll(snapIn, picks))
+  const halfWinners = candidates.filter(uiPlugin => winsSome(uiPlugin, picks) && !winsAll(uiPlugin, picks))
   if (halfWinners.length === 0) return picks
-  return settledPicks(candidates.filter(snapIn => !halfWinners.includes(snapIn)), settings, capabilities)
+  return settledPicks(candidates.filter(uiPlugin => !halfWinners.includes(uiPlugin)), settings, capabilities)
 }
 
 function picksAmong (candidates, settings, capabilities) {
   return Object.fromEntries(capabilities.map(function pickFor (capability) {
-    const providerIds = candidates.filter(snapIn => snapIn.capabilities.includes(capability)).map(snapIn => snapIn.id)
+    const providerIds = candidates.filter(uiPlugin => uiPlugin.capabilities.includes(capability)).map(uiPlugin => uiPlugin.id)
     const storedPick = settings.picks[capability]
     const pick = providerIds.includes(storedPick) ? storedPick : (providerIds[0] ?? null)
     return [capability, pick]
   }))
 }
 
-function winsSome (snapIn, picks) {
-  return snapIn.capabilities.some(capability => picks[capability] === snapIn.id)
+function winsSome (uiPlugin, picks) {
+  return uiPlugin.capabilities.some(capability => picks[capability] === uiPlugin.id)
 }
 
-function winsAll (snapIn, picks) {
-  return snapIn.capabilities.every(capability => picks[capability] === snapIn.id)
+function winsAll (uiPlugin, picks) {
+  return uiPlugin.capabilities.every(capability => picks[capability] === uiPlugin.id)
 }
 
-export function selectSnapIns (snapIns, settings) {
-  const picks = capabilityPicks(snapIns, settings)
-  return snapIns.map(snapIn => withSelectionStatus(snapIn, settings, picks))
+export function selectUiPlugins (uiPlugins, settings) {
+  const picks = capabilityPicks(uiPlugins, settings)
+  return uiPlugins.map(uiPlugin => withSelectionStatus(uiPlugin, settings, picks))
 }
 
-function withSelectionStatus (snapIn, settings, picks) {
-  if (snapIn.status === 'invalid') return snapIn
-  if (!isEnabled(settings, snapIn.id)) return Object.freeze({ ...snapIn, status: 'off' })
-  const lostCapability = snapIn.capabilities.find(capability => picks[capability] !== snapIn.id)
-  if (lostCapability) return Object.freeze({ ...snapIn, status: 'not-picked', problem: lostCapability })
-  return snapIn
+function withSelectionStatus (uiPlugin, settings, picks) {
+  if (uiPlugin.status === 'invalid') return uiPlugin
+  if (!isEnabled(settings, uiPlugin.id)) return Object.freeze({ ...uiPlugin, status: 'off' })
+  const lostCapability = uiPlugin.capabilities.find(capability => picks[capability] !== uiPlugin.id)
+  if (lostCapability) return Object.freeze({ ...uiPlugin, status: 'not-picked', problem: lostCapability })
+  return uiPlugin
 }

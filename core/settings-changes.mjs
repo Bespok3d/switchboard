@@ -4,16 +4,16 @@
 
 import { SETTINGS_NAMESPACE, withPathValue } from './settings-store.mjs'
 
-export function setSnapInEnabled (board, snapInId, isOn) {
-  return saveSetting(board, ['enabled', snapInId], isOn)
+export function setUiPluginEnabled (board, uiPluginId, isOn) {
+  return saveSetting(board, ['enabled', uiPluginId], isOn)
 }
 
-export function setCapabilityPick (board, capability, snapInId) {
-  return saveSetting(board, ['picks', capability], snapInId)
+export function setCapabilityPick (board, capability, uiPluginId) {
+  return saveSetting(board, ['picks', capability], uiPluginId)
 }
 
-export function setSnapInConfig (board, snapInId, key, value) {
-  return saveSetting(board, ['config', snapInId, key], value)
+export function setUiPluginConfig (board, uiPluginId, key, value) {
+  return saveSetting(board, ['config', uiPluginId, key], value)
 }
 
 // A save that ends after a printer switch went to the old printer, so the page, which now shows

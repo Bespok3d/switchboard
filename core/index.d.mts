@@ -74,7 +74,7 @@ export const fluiddAdapter: UiAdapter
 export const mainsailAdapter: UiAdapter
 
 export function createTileRegistry (vue: VueLike, adapter: UiAdapter): TileRegistry
-export function isSnapInTileId (tileId: unknown): boolean
+export function isUiPluginTileId (tileId: unknown): boolean
 export function registeredTileIds (registry: TileRegistry): string[]
 export function resolveTile (registry: TileRegistry, componentName: string, localComponents: object | undefined): string | object
 export function sharedTileNames (): string[]

@@ -1,8 +1,8 @@
-From b5efe93b9af6df874ad9a8dab92748e0fce31bd0 Mon Sep 17 00:00:00 2001
+From 15085f1a3aa290392adaeae6cbe3408bf086dbc5 Mon Sep 17 00:00:00 2001
 From: Lucio <unlucio@gmail.com>
 Date: Tue, 1 Dec 2026 04:35:20 +0100
-Subject: [PATCH] fix(switchboard): ask the printer for real past Moonraker's
- shared cache
+Subject: [PATCH 4/4] fix(switchboard): ask the printer for real past
+ Moonraker's shared cache
 
 Snapmaker's Moonraker answers printer.objects.subscribe, .query and .list from another
 connection's cached reply, which never holds configfile.settings, so a second browser loses the

@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 // SPDX-License-Identifier: GPL-3.0-only
-// A host without a browser: the printers' snap-in files, the Moonraker database and the UI parts are
+// A host without a browser: the printers' ui-plugin files, the Moonraker database and the UI parts are
 // plain objects, so the tests run the real switchboard core end to end in node.
 
 import { createTileRegistry } from '../tiles.mjs'
 import { withPathValue } from '../settings-store.mjs'
-import { SNAP_IN_FOLDER } from '../loader.mjs'
+import { UI_PLUGIN_FOLDER } from '../loader.mjs'
 
 export const PRINTER_URL = 'http://printer.local:7125'
 
@@ -49,14 +49,14 @@ export function fakeDatabase (namespaces = {}) {
   })
 }
 
-// `snapInFiles` maps a file name to its module, or to an Error the import throws. They are the
+// `uiPluginFiles` maps a file name to its module, or to an Error the import throws. They are the
 // files of the printer at PRINTER_URL; `filesByPrinter` maps more printers' Moonraker addresses to
 // their files. `connected.printerUrl` is the printer the UI's connection talks to, so a test
 // switches printers by changing it. `requests` lists every folder listed, file fetched and module
 // imported, with the printer each went to.
 export function fakeHost ({
   adapter,
-  snapInFiles = {},
+  uiPluginFiles = {},
   filesByPrinter = {},
   database = fakeDatabase(),
   printer = {},
@@ -65,7 +65,7 @@ export function fakeHost ({
 }) {
   const notices = []
   const requests = []
-  const printers = { [PRINTER_URL]: snapInFiles, ...filesByPrinter }
+  const printers = { [PRINTER_URL]: uiPluginFiles, ...filesByPrinter }
   return {
     vue: plainVue,
     registry: createTileRegistry(plainVue, adapter),
@@ -89,18 +89,18 @@ export function fakeHost ({
     frames: { tile: 'frame' },
     parts: fakeParts,
     fetch: async function fetchFile (fileUrl) {
-      const { printerUrl, file } = snapInFileOf(fileUrl)
+      const { printerUrl, file } = uiPluginFileOf(fileUrl)
       requests.push({ printerUrl, action: 'fetch', file, url: fileUrl })
       if (!Object.hasOwn(printers[printerUrl] ?? {}, file)) return { ok: false, status: 404 }
       return { ok: true, status: 200, text: async () => fileUrl }
     },
     // The fake file's text is its own URL, so the import knows which printer's file it runs.
     importSource: async function importSource (sourceText) {
-      const { printerUrl, file } = snapInFileOf(sourceText)
+      const { printerUrl, file } = uiPluginFileOf(sourceText)
       requests.push({ printerUrl, action: 'import', file })
-      const snapInFile = printers[printerUrl][file]
-      if (snapInFile instanceof Error) throw snapInFile
-      return snapInFile
+      const uiPluginFile = printers[printerUrl][file]
+      if (uiPluginFile instanceof Error) throw uiPluginFile
+      return uiPluginFile
     }
   }
 }
@@ -114,21 +114,21 @@ function listedFile (filename) {
   return { filename, modified: 1764583200, size: 100, permissions: 'rw' }
 }
 
-function snapInFileOf (fileUrl) {
-  const [printerUrl, filePart] = fileUrl.split(`/server/files/${SNAP_IN_FOLDER}/`)
+function uiPluginFileOf (fileUrl) {
+  const [printerUrl, filePart] = fileUrl.split(`/server/files/${UI_PLUGIN_FOLDER}/`)
   return { printerUrl, file: decodeURIComponent(filePart.split('?')[0]) }
 }
 
-export function snapInModule (snapIn) {
-  return { default: { capabilities: [], uis: ['fluidd', 'mainsail'], ...snapIn } }
+export function uiPluginModule (uiPlugin) {
+  return { default: { capabilities: [], uis: ['fluidd', 'mainsail'], ...uiPlugin } }
 }
 
-// The setups that ran, in order, so a test reads the load order back.
-export function setupLog () {
+// The onMounts that ran, in order, so a test reads the load order back.
+export function mountLog () {
   const ranIds = []
   return {
     ranIds,
-    setupFor: snapInId => async function recordSetup () { ranIds.push(snapInId) }
+    mountFor: uiPluginId => async function recordMount () { ranIds.push(uiPluginId) }
   }
 }
 

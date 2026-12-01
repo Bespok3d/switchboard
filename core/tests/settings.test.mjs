@@ -5,21 +5,21 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createSwitchboard, fluiddAdapter } from '../index.mjs'
 import { configValue, normalizeSettings, readSettings, withPathValue } from '../settings-store.mjs'
-import { PRINTER_URL, fakeDatabase, fakeHost, snapInModule } from './fake-host.mjs'
+import { PRINTER_URL, fakeDatabase, fakeHost, uiPluginModule } from './fake-host.mjs'
 
 const brightnessSchema = [
   { key: 'brightness', label: 'Brightness', type: 'number', default: 50 },
   { key: 'mirrored', label: 'Mirror the image', type: 'boolean', default: false }
 ]
 
-test('a snap-in setting survives a page reload through the Moonraker database', async () => {
+test('a UI plugin setting survives a page reload through the Moonraker database', async () => {
   const database = fakeDatabase()
   const seen = []
-  const snapInFiles = {
-    'lamp.mjs': snapInModule({
+  const uiPluginFiles = {
+    'lamp.mjs': uiPluginModule({
       id: 'lamp',
       settings: brightnessSchema,
-      setup: async function rememberBrightness (api) {
+      onMount: async function rememberBrightness (api) {
         seen.push(api.settings.get('brightness'))
         await api.settings.set('brightness', 80)
         seen.push(api.settings.get('brightness'))
@@ -27,25 +27,25 @@ test('a snap-in setting survives a page reload through the Moonraker database', 
     })
   }
 
-  await createSwitchboard(fakeHost({ adapter: fluiddAdapter, database, snapInFiles })).start(PRINTER_URL)
-  await createSwitchboard(fakeHost({ adapter: fluiddAdapter, database, snapInFiles })).start(PRINTER_URL)
+  await createSwitchboard(fakeHost({ adapter: fluiddAdapter, database, uiPluginFiles })).start(PRINTER_URL)
+  await createSwitchboard(fakeHost({ adapter: fluiddAdapter, database, uiPluginFiles })).start(PRINTER_URL)
 
   assert.deepEqual(seen, [50, 80, 80, 80])
   assert.deepEqual(database.writes[0], { namespace: 'switchboard', key: 'config.lamp.brightness', value: 80 })
   assert.deepEqual(database.namespaces.switchboard, { config: { lamp: { brightness: 80 } } })
 })
 
-test('a snap-in reads its default when nothing is saved, and cannot save under a bad key', async () => {
+test('a UI plugin reads its default when nothing is saved, and cannot save under a bad key', async () => {
   const database = fakeDatabase()
   const results = {}
   await createSwitchboard(fakeHost({
     adapter: fluiddAdapter,
     database,
-    snapInFiles: {
-      'lamp.mjs': snapInModule({
+    uiPluginFiles: {
+      'lamp.mjs': uiPluginModule({
         id: 'lamp',
         settings: brightnessSchema,
-        setup: async function readAndMisuse (api) {
+        onMount: async function readAndMisuse (api) {
           results.mirrored = api.settings.get('mirrored')
           results.unknown = api.settings.get('colour')
           results.badKey = await api.settings.set('a.b', 1).catch(error => error.message)
@@ -81,7 +81,7 @@ test('a nested write keeps its neighbours, as Moonraker does', () => {
 })
 
 test('a setting key that is also a built-in property name reads its own default', () => {
-  const snapIn = { id: 'cam', settingsSchema: [{ key: 'toString', label: 'Label', type: 'string', default: 'cam' }] }
-  assert.equal(configValue(normalizeSettings({ config: { cam: {} } }), snapIn, 'toString'), 'cam')
-  assert.equal(configValue(normalizeSettings({}), snapIn, 'toString'), 'cam')
+  const uiPlugin = { id: 'cam', settingsSchema: [{ key: 'toString', label: 'Label', type: 'string', default: 'cam' }] }
+  assert.equal(configValue(normalizeSettings({ config: { cam: {} } }), uiPlugin, 'toString'), 'cam')
+  assert.equal(configValue(normalizeSettings({}), uiPlugin, 'toString'), 'cam')
 })

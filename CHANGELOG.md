@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.0-pre.4
+
+- Snap-ins are now called ui-plugins. The section in Fluidd's and Mainsail's settings is now
+  called UI plugins.
+- A ui-plugin now exports `onMount(api)` instead of `setup(api)`, and an optional `onUnmount()`
+  instead of the `stop` function `setup` returned. `onUnmount` runs once for every `onMount`, also
+  when `onMount` failed or was still running when the ui-plugin left the page. A file that still
+  exports `setup` is refused, with a note on how to move.
+
 ## 0.1.0-pre.3
 
 - Switching to another printer inside Fluidd or Mainsail now shows that printer's own snap-ins,

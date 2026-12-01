@@ -1,7 +1,7 @@
-From b205644783ae230ccd87bd9e77f6b79b8452bc9c Mon Sep 17 00:00:00 2001
+From 668f0cc09c6895f97e90681ccbfb7e3918704d3d Mon Sep 17 00:00:00 2001
 From: Lucio <unlucio@gmail.com>
 Date: Tue, 1 Dec 2026 03:42:09 +0100
-Subject: [PATCH 2/3] feat(switchboard): show snap-in panels on the dashboard
+Subject: [PATCH 2/4] feat(switchboard): show ui-plugin panels on the dashboard
 
 ---
  src/components/mixins/dashboard.ts            |  5 ++++
@@ -11,7 +11,7 @@ Subject: [PATCH 2/3] feat(switchboard): show snap-in panels on the dashboard
  4 files changed, 38 insertions(+), 14 deletions(-)
 
 diff --git a/src/components/mixins/dashboard.ts b/src/components/mixins/dashboard.ts
-index 7da3685..aac75b1 100644
+index 7da3685..58fb82d 100644
 --- a/src/components/mixins/dashboard.ts
 +++ b/src/components/mixins/dashboard.ts
 @@ -2,6 +2,8 @@ import Component from 'vue-class-component'
@@ -27,8 +27,8 @@ index 7da3685..aac75b1 100644
      }
  
      getPanelName(name: string) {
-+        const snapInTitle = panelTitle(switchboardRegistry, name)
-+        if (snapInTitle) return snapInTitle
++        const uiPluginTitle = panelTitle(switchboardRegistry, name)
++        if (uiPluginTitle) return uiPluginTitle
 +
          if (name.startsWith('macrogroup_')) {
              const groupId = name.split('_')[1] ?? ''

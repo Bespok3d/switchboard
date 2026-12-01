@@ -1,50 +1,55 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 // SPDX-License-Identifier: GPL-3.0-only
-// Loads the snap-ins of the printer the UI is connected to, and takes them all off the page again
+// Loads the ui-plugins of the printer the UI is connected to, and takes them all off the page again
 // when the user switches to another printer, so the page shows what that printer alone would show.
 
-import { failSnapIn, hasStopped, runStop, updateSnapIn } from './board.mjs'
-import { createSnapInApi } from './api.mjs'
+import { failUiPlugin, hasStopped, runUnmount, updateUiPlugin } from './board.mjs'
+import { createUiPluginApi } from './api.mjs'
 import { importInBrowser, importModules, listModuleFiles } from './loader.mjs'
 import { hostFetch } from './moonraker-request.mjs'
-import { describeSnapIn, errorText, rejectDuplicateIds } from './snap-in.mjs'
-import { selectSnapIns } from './selection.mjs'
+import { describeUiPlugin, errorText, rejectDuplicateIds } from './ui-plugin.mjs'
+import { selectUiPlugins } from './selection.mjs'
 import { emptySettings, readSettings } from './settings-store.mjs'
-import { dropAllSnapIns } from './tiles.mjs'
+import { dropAllUiPlugins } from './tiles.mjs'
 
-// A reconnect to the same printer keeps its snap-ins running. A failed load ran no setup, so the
-// next connect tries again.
+// A reconnect to the same printer keeps its ui-plugins running. A failed load mounted nothing, so
+// the next connect tries again.
 export async function start (board, printerUrl) {
   if (isLoadedFrom(board, printerUrl)) return
   stop(board)
   const { loadNumber } = board.state
   board.state.printerUrl = printerUrl
   board.state.phase = 'loading'
-  const loaded = await loadSnapIns(board, printerUrl, loadNumber)
+  const loaded = await loadUiPlugins(board, printerUrl, loadNumber)
   if (!isCurrentLoad(board, loadNumber)) return
   if (loaded.failed) {
     reportLoadFailure(board, loaded.error)
     return
   }
   board.state.settings = loaded.settings
-  board.state.snapIns = loaded.snapIns
+  board.state.uiPlugins = loaded.uiPlugins
   board.state.phase = 'ready'
-  await runSetups(board, loaded.snapIns.filter(snapIn => snapIn.status === 'waiting'))
+  await runMounts(board, loaded.uiPlugins.filter(uiPlugin => uiPlugin.status === 'waiting'))
 }
 
-// The snap-ins leave the board before their stop functions run, so a stop that still sends G-code
-// is refused instead of reaching the printer the user switched to. The new load number drops any
-// load or settings save still running for them.
+// The ui-plugins leave the board before their onUnmount runs, so an onUnmount that still sends
+// G-code is refused instead of reaching the printer the user switched to. The new load number drops
+// any load or settings save still running for them. A ui-plugin whose onMount still runs is
+// unmounted when that onMount ends.
 export function stop (board) {
-  const leavingSnapIns = board.state.snapIns
+  const leavingUiPlugins = board.state.uiPlugins
   board.state.loadNumber += 1
-  board.state.snapIns = []
-  leavingSnapIns.forEach(runStop)
-  dropAllSnapIns(board.registry)
+  board.state.uiPlugins = []
+  leavingUiPlugins.filter(isRunning).forEach(runUnmount)
+  dropAllUiPlugins(board.registry)
   board.state.phase = 'idle'
   board.state.printerUrl = null
   board.state.settings = emptySettings()
   board.state.loadProblem = null
+}
+
+function isRunning (uiPlugin) {
+  return uiPlugin.status === 'running'
 }
 
 function isLoadedFrom (board, printerUrl) {
@@ -60,33 +65,33 @@ function isCurrentLoad (board, loadNumber) {
 function reportLoadFailure (board, error) {
   board.state.phase = 'failed'
   board.state.loadProblem = errorText(error)
-  board.host.notify(`Switchboard could not load the snap-ins: ${errorText(error)}`, 'error')
-  console.error('Switchboard: loading the snap-ins failed.', error)
+  board.host.notify(`Switchboard could not load the UI plugins: ${errorText(error)}`, 'error')
+  console.error('Switchboard: loading the UI plugins failed.', error)
 }
 
-async function loadSnapIns (board, printerUrl, loadNumber) {
+async function loadUiPlugins (board, printerUrl, loadNumber) {
   try {
-    return { failed: false, ...await readSnapIns(board, printerUrl, loadNumber) }
+    return { failed: false, ...await readUiPlugins(board, printerUrl, loadNumber) }
   } catch (error) {
     return { failed: true, error }
   }
 }
 
-async function readSnapIns (board, printerUrl, loadNumber) {
+async function readUiPlugins (board, printerUrl, loadNumber) {
   const { host } = board
   const settings = await readSettings(host.connection)
   const fileNames = await listModuleFiles(host.connection)
-  const loadedFiles = await importModules(snapInReader(host), printerUrl, fileNames)
-  const snapIns = rejectDuplicateIds(loadedFiles
-    .map(loadedFile => describeSnapIn(loadedFile, board.registry.adapter.uiName))
+  const loadedFiles = await importModules(uiPluginReader(host), printerUrl, fileNames)
+  const uiPlugins = rejectDuplicateIds(loadedFiles
+    .map(loadedFile => describeUiPlugin(loadedFile, board.registry.adapter.uiName))
     .filter(Boolean))
   return {
     settings,
-    snapIns: selectSnapIns(snapIns, settings).map(snapIn => Object.freeze({ ...snapIn, loadNumber }))
+    uiPlugins: selectUiPlugins(uiPlugins, settings).map(uiPlugin => Object.freeze({ ...uiPlugin, loadNumber }))
   }
 }
 
-function snapInReader (host) {
+function uiPluginReader (host) {
   return {
     connection: host.connection,
     fetchFn: hostFetch(host),
@@ -95,36 +100,35 @@ function snapInReader (host) {
 }
 
 // One at a time and in file name order, so tiles land in the same order on every load.
-async function runSetups (board, waiting) {
+async function runMounts (board, waiting) {
   if (waiting.length === 0) return
-  await runSetup(board, waiting[0])
-  await runSetups(board, waiting.slice(1))
+  await runMount(board, waiting[0])
+  await runMounts(board, waiting.slice(1))
 }
 
-async function runSetup (board, snapIn) {
-  if (hasStopped(board, snapIn)) return
-  const outcome = await setupOutcome(board, snapIn)
-  if (outcome.failed) {
-    failSnapIn(board, snapIn, outcome.error)
-    return
-  }
-  keepRunning(board, { ...snapIn, stop: outcome.stop })
+// Every onMount that was called gets its onUnmount: one that threw, or that lost its printer or
+// failed while it ran, is unmounted as soon as it ends.
+async function runMount (board, uiPlugin) {
+  if (hasStopped(board, uiPlugin)) return
+  const outcome = await mountOutcome(board, uiPlugin)
+  settleMount(board, uiPlugin, outcome)
+  if (hasStopped(board, uiPlugin)) runUnmount(uiPlugin)
 }
 
-async function setupOutcome (board, snapIn) {
+async function mountOutcome (board, uiPlugin) {
   try {
-    const stop = await snapIn.setup(createSnapInApi(board, snapIn))
-    return { failed: false, stop: typeof stop === 'function' ? stop : undefined }
+    await uiPlugin.onMount(createUiPluginApi(board, uiPlugin))
+    return { failed: false }
   } catch (error) {
     return { failed: true, error }
   }
 }
 
-// A snap-in that failed or lost its printer while its setup ran is stopped as soon as setup ends.
-function keepRunning (board, snapIn) {
-  if (hasStopped(board, snapIn)) {
-    runStop(snapIn)
+function settleMount (board, uiPlugin, outcome) {
+  if (outcome.failed) {
+    failUiPlugin(board, uiPlugin, outcome.error)
     return
   }
-  updateSnapIn(board, snapIn.file, { status: 'running', stop: snapIn.stop })
+  if (hasStopped(board, uiPlugin)) return
+  updateUiPlugin(board, uiPlugin.file, { status: 'running' })
 }

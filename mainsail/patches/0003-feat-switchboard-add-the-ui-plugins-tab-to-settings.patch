@@ -1,14 +1,14 @@
-From 29eee600ebd122da1ae1e1cfcc9049eb966b7afb Mon Sep 17 00:00:00 2001
+From 0133417efa709c840af00077d8ec5e9f47fa5ac0 Mon Sep 17 00:00:00 2001
 From: Lucio <unlucio@gmail.com>
 Date: Tue, 1 Dec 2026 03:42:09 +0100
-Subject: [PATCH 3/3] feat(switchboard): add the snap-ins tab to settings
+Subject: [PATCH 3/4] feat(switchboard): add the ui-plugins tab to settings
 
 ---
  src/components/TheSettingsMenu.vue | 8 ++++++++
  1 file changed, 8 insertions(+)
 
 diff --git a/src/components/TheSettingsMenu.vue b/src/components/TheSettingsMenu.vue
-index dc07281..a967d25 100644
+index dc07281..73702b8 100644
 --- a/src/components/TheSettingsMenu.vue
 +++ b/src/components/TheSettingsMenu.vue
 @@ -101,10 +101,12 @@ import {
@@ -39,7 +39,7 @@ index dc07281..a967d25 100644
 +            {
 +                icon: mdiPuzzle,
 +                name: 'switchboard',
-+                title: 'Switchboard',
++                title: 'UI plugins',
 +            },
          ]
  

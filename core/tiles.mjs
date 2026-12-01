@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 // SPDX-License-Identifier: GPL-3.0-only
-// The tile registry: the tiles snap-ins add and the patches they lay over the UI's own tiles. The
+// The tile registry: the tiles ui-plugins add and the patches they lay over the UI's own tiles. The
 // dashboard asks it which component to draw for a tile name, so it holds the only reactive state
-// the UI and the snap-ins share.
+// the UI and the ui-plugins share.
 
-export const SNAP_IN_TILE_PREFIX = 'switchboard-'
+export const UI_PLUGIN_TILE_PREFIX = 'switchboard-'
 
-export function isSnapInTileId (tileId) {
-  return typeof tileId === 'string' && tileId.startsWith(SNAP_IN_TILE_PREFIX)
+export function isUiPluginTileId (tileId) {
+  return typeof tileId === 'string' && tileId.startsWith(UI_PLUGIN_TILE_PREFIX)
 }
 
 export function createTileRegistry (vue, adapter) {
@@ -22,7 +22,7 @@ export function createTileRegistry (vue, adapter) {
 export function registerTile (registry, tile) {
   const taken = registry.state.tiles.find(entry => entry.componentName === tile.componentName)
   if (taken) {
-    throw new Error(`The tile "${tile.name}" is already added by the snap-in ${taken.snapInId}.`)
+    throw new Error(`The tile "${tile.name}" is already added by the UI plugin ${taken.uiPluginId}.`)
   }
   registry.state.tiles = [...registry.state.tiles, Object.freeze({ ...tile })]
 }
@@ -31,13 +31,13 @@ export function registerPatcher (registry, patcherEntry) {
   registry.state.patchers = [...registry.state.patchers, Object.freeze({ ...patcherEntry })]
 }
 
-export function dropSnapIn (registry, snapInId) {
-  registry.state.tiles = registry.state.tiles.filter(entry => entry.snapInId !== snapInId)
-  registry.state.patchers = registry.state.patchers.filter(entry => entry.snapInId !== snapInId)
+export function dropUiPlugin (registry, uiPluginId) {
+  registry.state.tiles = registry.state.tiles.filter(entry => entry.uiPluginId !== uiPluginId)
+  registry.state.patchers = registry.state.patchers.filter(entry => entry.uiPluginId !== uiPluginId)
 }
 
-// A printer switch takes every snap-in off the page, with the patched copies of the UI's own tiles.
-export function dropAllSnapIns (registry) {
+// A printer switch takes every ui-plugin off the page, with the patched copies of the UI's own tiles.
+export function dropAllUiPlugins (registry) {
   registry.state.tiles = []
   registry.state.patchers = []
   registry.patchedByName.clear()
@@ -51,8 +51,8 @@ export function registeredTileTitle (registry, componentName) {
   return registry.state.tiles.find(entry => entry.componentName === componentName)?.title
 }
 
-// Returns what a dashboard hands to <component :is>: a snap-in tile, the UI's own tile with the
-// snap-in patches applied, or the name unchanged so the UI resolves it as it always did.
+// Returns what a dashboard hands to <component :is>: a ui-plugin tile, the UI's own tile with the
+// ui-plugin patches applied, or the name unchanged so the UI resolves it as it always did.
 export function resolveTile (registry, componentName, localComponents) {
   const tile = registry.state.tiles.find(entry => entry.componentName === componentName)
   if (tile) return tile.component
