@@ -53,9 +53,10 @@ Its `setup` gets an `api`, the same in both UIs:
 | `notify(message)` | Shows a notice to the user |
 | `settings.get(key)`, `settings.set(key, value)` | Reads and saves this snap-in's settings |
 
-Shared tile names: `status`, `toolhead`, `macros`, `temperature`, `camera`, `console`, `spoolman`,
-`mmu`, `afc`. In Mainsail, `macros` is the macros panel of the simple macro mode; the expert mode's
-macro group panels are not patched.
+Shared tile names: `status`, `toolhead`, `extruder`, `macros`, `temperature`, `camera`, `console`,
+`spoolman`, `mmu`, `afc`. In Mainsail, `macros` is the macros panel of the simple macro mode; the
+expert mode's macro group panels are not patched. In Fluidd, `extruder` is the Toolhead card, which
+holds the extruder controls there.
 
 A snap-in that throws, in `setup` or in a patch, is stopped for this page and the others still run.
 Its tiles and patches are removed. Its later `addTile`, `gcode` and `settings.set` calls are refused,

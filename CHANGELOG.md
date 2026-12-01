@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-pre.2
+
+- A snap-in can change Mainsail's Extruder panel, under the shared tile name `extruder`. In Fluidd
+  the extruder controls sit in the Toolhead card, so `extruder` changes that card there.
+
 ## 0.1.0-pre.1
 
 - Fluidd and Mainsail now always get the full printer settings when a second browser opens them.

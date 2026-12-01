@@ -65,6 +65,8 @@ test('every shared tile has a name in both UIs', () => {
     assert.match(uiTileName(sharedName, 'mainsail'), /-panel$/)
   })
   assert.equal(uiTileName('camera', 'mainsail'), 'webcam-panel')
+  assert.equal(uiTileName('extruder', 'mainsail'), 'extruder-control-panel')
+  assert.equal(uiTileName('extruder', 'fluidd'), 'toolhead-card')
   assert.throws(() => uiTileName('toString', 'fluidd'), /Unknown shared tile "toString"/)
 })
 
