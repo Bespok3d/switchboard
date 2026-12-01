@@ -86,12 +86,13 @@ It holds every Klipper object of the printer by its name, as Moonraker reports i
 every object and field; `print_stats.state` is one of `standby`, `printing`, `paused`, `complete`,
 `cancelled` and `error`. Neither UI follows `menu` nor `menu <name>` objects.
 
-An object the printer has not reported yet is missing in Mainsail. Fluidd starts these objects with
-stand-in values instead, until the printer reports them: `webhooks` (`state` is `'shutdown'`),
+An object the printer has not reported yet is missing. Fluidd starts only these objects with
+stand-in values, until the printer reports them: `webhooks` (`state` is `'shutdown'`),
 `idle_timeout` (`state` is `'Idle'`), `toolhead` (`position` is `[0, 0, 0]`), `gcode_move`,
-`system_stats` and `configfile`. Mainsail may run a UI plugin before the printer has reported
-anything, so `api.printer` can be empty at first. Check an object is there before you read inside
-it, and do not trust a value before the printer is ready.
+`system_stats` and `configfile`. Every other object, like `print_stats` or `extruder`, is missing
+in both UIs until then. Mainsail may run a UI plugin before the printer has reported anything, so
+`api.printer` can be empty at first. Check an object is there before you read inside it, and do
+not trust a value before the printer is ready.
 
 Mainsail moves `webhooks` out of the printer state, so `api.printer.webhooks` is never there in
 Mainsail. To know whether Klipper is ready, in both UIs, ask Moonraker:
@@ -102,8 +103,8 @@ const { result } = await response.json()
 const isKlipperReady = result.klippy_state === 'ready'
 ```
 
-Read in a render function, a change redraws the tile. A value read once in `onMount` does not
-change.
+Read in a render function, a change redraws the tile, also of a field inside an object, like
+`extruder.temperature`. A value read once in `onMount` does not change.
 
 Both UIs keep their own fields next to the objects: Mainsail `hostname` and `software_version`,
 Fluidd `objects`. Read only Klipper objects, so the UI plugin works in both.

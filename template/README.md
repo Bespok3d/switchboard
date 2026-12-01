@@ -36,6 +36,7 @@ The manifest holds placeholders. Put yours in:
 | `channel`                         | `experiment`                    | Keep it while you work: with a 0.x version it never auto-updates |
 | `publisher`                       | `PLACEHOLDER`                   | Leave it: a signed build fills it in                             |
 | `license` (not in the template)   | none                            | Optional: the full address of your license text                  |
+| `min_daemon_version`              | `0.16.0`                        | Keep it: the first daemon that checks UI plugin files            |
 
 Keep these lines of `manifest.json` as they are:
 
@@ -71,8 +72,8 @@ The whole plugin is built and installed like any Bespok3d plugin, with b3-builde
 
 There is no capability to put in `requires` for UI plugins. The printer's adapter must know where
 `ui-module` files go: the Snapmaker U1 adapter does, and on a printer whose adapter does not, the
-install fails. `klipper-generic` is the only capability the template needs: it asks for no heater or other
-part.
+install fails. `klipper-generic` is the only capability the template needs: it asks for no heater
+or other part.
 
 `core/tests/template.test.mjs` runs this template in both UIs on every gate, so it stays correct
 as Switchboard changes.

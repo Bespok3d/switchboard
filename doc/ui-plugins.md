@@ -143,6 +143,9 @@ The user edits them under Settings > UI plugins, in a row titled `<title>: <labe
 | `'string'`  | A text field   | Saved on Enter, or when the user leaves the field                                                                          |
 | `'number'`  | A number field | Saved on Enter, or when the user leaves the field. A blank or not-a-number value is refused with `<label> needs a number.` |
 
+Settings > UI plugins saves a number as a number, text as text and a switch as `true` or `false`.
+A number setting has no smallest, largest or step value: check the range in your own code.
+
 Settings > UI plugins is in a different place in each UI:
 
 - Fluidd: the cog in the side bar, Settings. The UI plugins card is the last one on the page.
@@ -180,6 +183,7 @@ Fluidd and Mainsail both draw with Vuetify 2. The `api` gives no Vuetify compone
 elements with Vuetify 2's class names, like `v-btn`, `pa-4` or `text-caption`, and they look like the
 UI's own. In a render function, `this.$vuetify.theme.dark` tells a dark theme from a light one: add
 `theme--dark` or `theme--light` to elements that change with it. The template's button shows how.
+Theme colour classes, like `warning--text`, take the UI's own colours.
 
 The template builds its tile as a component object whose `render` reads the `api` and the state
 from `this.$options`. A render function that is a plain named function then needs nothing from the
