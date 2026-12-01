@@ -107,3 +107,13 @@ scripts/build.sh mainsail   # result in dist/mainsail/
 
 The gate, `scripts/check.sh`, runs the core tests and checks each series still applies to a fresh
 clone of its release. It needs the network.
+
+## Use it from another repo
+
+Switchboard is the npm package `@bespok3d/switchboard`. A repo that ships a built UI adds it as a
+dev dependency and runs its build script from there:
+
+```sh
+npm ci
+bash node_modules/@bespok3d/switchboard/scripts/build.sh fluidd   # result in node_modules/@bespok3d/switchboard/dist/fluidd/
+```
