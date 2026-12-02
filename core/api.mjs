@@ -64,6 +64,9 @@ function addTile (board, uiPlugin, tile) {
   if (!isKebabName(tile?.name)) throw new Error('addTile needs a name of lower-case words joined by dashes.')
   if (typeof tile.title !== 'string') throw new Error(`addTile "${tile.name}" needs a title.`)
   if (!isComponent(tile.component)) throw new Error(`addTile "${tile.name}" needs a component.`)
+  if (tile.titleActions !== undefined && !isComponent(tile.titleActions)) {
+    throw new Error(`addTile "${tile.name}" needs titleActions to be a component.`)
+  }
 
   const adapter = board.registry.adapter
   const componentName = adapter.tileComponentName(tile.name)
@@ -72,7 +75,9 @@ function addTile (board, uiPlugin, tile) {
     name: tile.name,
     title: tile.title,
     componentName,
-    component: adapter.frameTile({ frame: board.host.frames.tile, componentName, title: tile.title, content: tile.component })
+    component: adapter.frameTile({
+      frame: board.host.frames.tile, componentName, title: tile.title, content: tile.component, titleActions: tile.titleActions
+    })
   })
 }
 

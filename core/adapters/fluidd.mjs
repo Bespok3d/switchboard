@@ -5,6 +5,9 @@
 
 import { UI_PLUGIN_TILE_PREFIX, isUiPluginTileId } from '../tiles.mjs'
 import { withHiddenEntries } from '../layout.mjs'
+import { framedContent } from './frame.mjs'
+
+const TITLE_ACTIONS_SLOT = 'menu'
 
 export const fluiddAdapter = Object.freeze({
   uiName: 'fluidd',
@@ -20,14 +23,14 @@ function tileComponentName (tileName) {
   return `${UI_PLUGIN_TILE_PREFIX}${tileName}-card`
 }
 
-function frameTile ({ frame, componentName, title, content }) {
+function frameTile ({ frame, componentName, title, content, titleActions }) {
   return {
     name: componentName,
     inheritAttrs: false,
     render (createElement) {
       return createElement(frame, {
         props: { title, icon: '$cog', layoutPath: `dashboard.${componentName}`, draggable: true }
-      }, [createElement(content)])
+      }, framedContent(createElement, { content, titleActions }, TITLE_ACTIONS_SLOT))
     }
   }
 }

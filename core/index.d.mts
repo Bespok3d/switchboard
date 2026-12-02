@@ -10,7 +10,7 @@ export interface VueLike {
 export interface UiAdapter {
   readonly uiName: 'fluidd' | 'mainsail'
   tileComponentName (tileName: string): string
-  frameTile (tile: { frame: unknown, componentName: string, title: string, content: unknown }): object
+  frameTile (tile: { frame: unknown, componentName: string, title: string, content: unknown, titleActions?: unknown }): object
   settingsSection (createElement: unknown, parts: SwitchboardHost['parts'], rows: unknown[]): unknown
   readonly fieldProps: Readonly<Record<string, unknown>>
   readonly switchClass: string

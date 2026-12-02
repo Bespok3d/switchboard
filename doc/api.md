@@ -20,7 +20,7 @@ How a UI plugin is written and loaded is in [ui-plugins.md](ui-plugins.md).
 The Vue the UI itself runs, Vue 2. Use it for `vue.observable` state and to
 build components. A component may be an object or a function, as Vue 2 takes it.
 
-## addTile({ name, title, component })
+## addTile({ name, title, component, titleActions })
 
 Adds a tile to the dashboard. The UI draws it in its own frame, with `title` on top and `component`
 inside.
@@ -28,6 +28,8 @@ inside.
 - `name`: lower-case words joined by dashes. A tile name can be added only once on the page.
 - `title`: text.
 - `component`: a Vue 2 component.
+- `titleActions`, optional: a Vue 2 component drawn in the frame's title bar, on the right, for
+  buttons that act on the whole tile. Fluidd hides it while the user arranges the dashboard.
 
 | UI       | The frame                     | Where a new tile goes                                                                  |
 | -------- | ----------------------------- | -------------------------------------------------------------------------------------- |
@@ -42,6 +44,7 @@ It throws:
 - `addTile needs a name of lower-case words joined by dashes.`
 - `addTile "<name>" needs a title.`
 - `addTile "<name>" needs a component.`
+- `addTile "<name>" needs titleActions to be a component.`
 - `The tile "<name>" is already added by the UI plugin <id>.`
 
 ## patchTile(sharedName, patch)

@@ -174,8 +174,9 @@ UI whose Switchboard is older lists the UI plugin as "Not loaded: It needs Switc
 This UI has Switchboard Y." and does not run it.
 
 Set it to the Switchboard version that first had everything your UI plugin uses. Every call in
-[api.md](api.md) and every rule here is in `'0.1.0-pre.7'`: use that. When a later Switchboard adds
-something you use, its entry in [../CHANGELOG.md](../CHANGELOG.md) names it: use that version.
+[api.md](api.md) and every rule here is in `'0.1.0-pre.7'`, except `titleActions` in `addTile`,
+which is in `'0.1.0-pre.8'`. When a later Switchboard adds something you use, its entry in
+[../CHANGELOG.md](../CHANGELOG.md) names it: use that version.
 
 ## How it looks
 

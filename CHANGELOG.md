@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-pre.8
+
+- A tile can now put its own buttons in the title bar of its frame, with `titleActions` in
+  `addTile`.
+
 ## 0.1.0-pre.7
 
 - After a switch to another printer, its ui-plugins mount only once the leaving ones have finished

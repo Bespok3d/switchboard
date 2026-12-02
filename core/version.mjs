@@ -5,7 +5,7 @@
 
 // Kept equal to package.json by a test: the loader runs inside the UI's bundle, where package.json
 // is not there to read.
-export const SWITCHBOARD_VERSION = '0.1.0-pre.7'
+export const SWITCHBOARD_VERSION = '0.1.0-pre.8'
 
 // The semver.org grammar without build metadata: no leading zeros, so each version has one spelling.
 const VERSION_FORMAT = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?$/

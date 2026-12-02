@@ -9,8 +9,8 @@ import { dropUiPlugin, registerPatcher } from '../tiles.mjs'
 import { PRINTER_URL, createElement, fakeDatabase, fakeHost, uiPluginModule } from './fake-host.mjs'
 
 const UI_CASES = [
-  { adapter: fluiddAdapter, tileId: 'switchboard-hello-card', toolheadName: 'toolhead-card', localKey: 'ToolheadCard' },
-  { adapter: mainsailAdapter, tileId: 'switchboard-hello-panel', toolheadName: 'toolhead-control-panel', localKey: 'ToolheadControlPanel' }
+  { adapter: fluiddAdapter, tileId: 'switchboard-hello-card', toolheadName: 'toolhead-card', localKey: 'ToolheadCard', titleSlot: 'menu' },
+  { adapter: mainsailAdapter, tileId: 'switchboard-hello-panel', toolheadName: 'toolhead-control-panel', localKey: 'ToolheadControlPanel', titleSlot: 'buttons' }
 ]
 
 const helloTile = { name: 'hello', title: 'Hello', component: { name: 'HelloContent' } }
@@ -30,7 +30,7 @@ async function startedHost (adapter, uiPluginFiles) {
   return { host, switchboard }
 }
 
-UI_CASES.forEach(function testUi ({ adapter, tileId, toolheadName, localKey }) {
+UI_CASES.forEach(function testUi ({ adapter, tileId, toolheadName, localKey, titleSlot }) {
   test(`${adapter.uiName}: a tile-adding UI plugin puts its tile, framed, on the dashboard`, async () => {
     const { host } = await startedHost(adapter, { 'hello.mjs': tileAddingUiPlugin() })
 
@@ -40,6 +40,19 @@ UI_CASES.forEach(function testUi ({ adapter, tileId, toolheadName, localKey }) {
     assert.equal(framed.tag, 'frame')
     assert.equal(framed.data.props.title, 'Hello')
     assert.equal(framed.children[0].tag, helloTile.component)
+    assert.equal(framed.children.length, 1, 'no title actions unless the tile brings them')
+  })
+
+  test(`${adapter.uiName}: a tile's title actions go in the title bar of the UI's own frame`, async () => {
+    const titleActions = { name: 'HelloActions' }
+    const { host } = await startedHost(adapter, {
+      'hello.mjs': uiPluginModule({ id: 'hello', onMount: function addTileWithActions (api) { api.addTile({ ...helloTile, titleActions }) } })
+    })
+
+    const framed = resolveTile(host.registry, tileId, {}).render(createElement)
+    assert.equal(framed.children[0].tag, helloTile.component)
+    assert.equal(framed.children[1].tag, titleActions)
+    assert.equal(framed.children[1].data.slot, titleSlot)
   })
 
   test(`${adapter.uiName}: a shared-tile-patching UI plugin changes that UI's own tile`, async () => {
@@ -70,14 +83,16 @@ UI_CASES.forEach(function testUi ({ adapter, tileId, toolheadName, localKey }) {
   })
 })
 
-test('a UI plugin cannot add the same tile twice, and a bad tile name fails its onMount', async () => {
+test('a UI plugin cannot add the same tile twice, and a bad tile name or title actions fail its onMount', async () => {
   const { switchboard } = await startedHost(fluiddAdapter, {
     'a-twice.mjs': uiPluginModule({ id: 'twice', onMount: function addTwice (api) { api.addTile(helloTile); api.addTile(helloTile) } }),
-    'b-bad-name.mjs': uiPluginModule({ id: 'bad-name', onMount: function addBadName (api) { api.addTile({ ...helloTile, name: 'Bad Name' }) } })
+    'b-bad-name.mjs': uiPluginModule({ id: 'bad-name', onMount: function addBadName (api) { api.addTile({ ...helloTile, name: 'Bad Name' }) } }),
+    'c-bad-actions.mjs': uiPluginModule({ id: 'bad-actions', onMount: function addBadActions (api) { api.addTile({ ...helloTile, name: 'bad-actions', titleActions: 'Clear' }) } })
   })
   assert.deepEqual(switchboard.state.uiPlugins.map(uiPlugin => [uiPlugin.status, uiPlugin.problem]), [
     ['failed', 'The tile "hello" is already added by the UI plugin twice.'],
-    ['failed', 'addTile needs a name of lower-case words joined by dashes.']
+    ['failed', 'addTile needs a name of lower-case words joined by dashes.'],
+    ['failed', 'addTile "bad-actions" needs titleActions to be a component.']
   ])
 })
 

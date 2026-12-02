@@ -5,8 +5,10 @@
 
 import { UI_PLUGIN_TILE_PREFIX, isUiPluginTileId, registeredTileIds, registeredTileTitle } from '../tiles.mjs'
 import { withHiddenEntries } from '../layout.mjs'
+import { framedContent } from './frame.mjs'
 
 const PANEL_SUFFIX = '-panel'
+const TITLE_ACTIONS_SLOT = 'buttons'
 
 export const mainsailAdapter = Object.freeze({
   uiName: 'mainsail',
@@ -22,14 +24,14 @@ function tileComponentName (tileName) {
   return `${UI_PLUGIN_TILE_PREFIX}${tileName}${PANEL_SUFFIX}`
 }
 
-function frameTile ({ frame, componentName, title, content }) {
+function frameTile ({ frame, componentName, title, content, titleActions }) {
   return {
     name: componentName,
     inheritAttrs: false,
     render (createElement) {
       return createElement(frame, {
         props: { title, cardClass: componentName, collapsible: true }
-      }, [createElement(content)])
+      }, framedContent(createElement, { content, titleActions }, TITLE_ACTIONS_SLOT))
     }
   }
 }
