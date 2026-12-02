@@ -1,12 +1,40 @@
-From c6477006570424466f3dc97e4baec10876fa474e Mon Sep 17 00:00:00 2001
+From a4d695a5a9cb98710ebe14bb1ce3078e27aab30f Mon Sep 17 00:00:00 2001
 From: Lucio <unlucio@gmail.com>
 Date: Tue, 1 Dec 2026 03:37:01 +0100
 Subject: [PATCH 3/4] feat(switchboard): add the ui-plugins section to settings
 
 ---
- src/views/Settings.vue | 5 ++++-
- 1 file changed, 4 insertions(+), 1 deletion(-)
+ src/components/layout/AppSettingsNav.vue | 3 ++-
+ src/locales/en.yaml                      | 1 +
+ src/views/Settings.vue                   | 5 ++++-
+ 3 files changed, 7 insertions(+), 2 deletions(-)
 
+diff --git a/src/components/layout/AppSettingsNav.vue b/src/components/layout/AppSettingsNav.vue
+index ed0dd6c..b68d80d 100644
+--- a/src/components/layout/AppSettingsNav.vue
++++ b/src/components/layout/AppSettingsNav.vue
+@@ -50,7 +50,8 @@ export default class AppSettingsNav extends Vue {
+       { name: this.$t('app.mmu.title.headline'), hash: '#mmu', visible: this.supportsMmu },
+       { name: this.$t('app.spoolman.title.spoolman'), hash: '#spoolman', visible: this.supportsSpoolman },
+       { name: this.$t('app.version.title'), hash: '#versions', visible: this.supportsVersions },
+-      { name: this.$t('app.firmware.title'), hash: '#firmware', visible: this.supportsFirmware }
++      { name: this.$t('app.firmware.title'), hash: '#firmware', visible: this.supportsFirmware },
++      { name: this.$t('app.setting.title.ui_plugins'), hash: '#switchboard', visible: true }
+     ]
+   }
+ 
+diff --git a/src/locales/en.yaml b/src/locales/en.yaml
+index 217e550..f434735 100644
+--- a/src/locales/en.yaml
++++ b/src/locales/en.yaml
+@@ -943,6 +943,7 @@ app:
+       theme: Theme
+       thermal_presets: Thermal Presets
+       tool: Tool
++      ui_plugins: UI plugins
+       warnings: Warnings
+     tooltip:
+       average_calculation: If more than one option is select, an average will be
 diff --git a/src/views/Settings.vue b/src/views/Settings.vue
 index ff40e57..f368f52 100644
 --- a/src/views/Settings.vue

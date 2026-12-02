@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-pre.9
+
+- Fluidd: the settings menu now lists UI plugins, and clicking it jumps to that section.
+
 ## 0.1.0-pre.8
 
 - A tile can now put its own buttons in the title bar of its frame, with `titleActions` in
