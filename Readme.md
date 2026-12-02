@@ -23,8 +23,10 @@ what a direct connection to that printer would show.
 
 ## A ui-plugin
 
-The full guide is [doc/ui-plugins.md](doc/ui-plugins.md), every `api` call is in
-[doc/api.md](doc/api.md), and a whole UI plugin to copy is in [template/](template/README.md).
+Start with the cheatsheet [doc/zero-to-hero.md](doc/zero-to-hero.md); every doc is listed in
+[doc/README.md](doc/README.md). The full guide is [doc/ui-plugins.md](doc/ui-plugins.md), every
+`api` call is in [doc/api.md](doc/api.md), and a whole UI plugin to copy is in
+[template/](template/README.md).
 
 A ui-plugin is one `.mjs` file whose default export is:
 
