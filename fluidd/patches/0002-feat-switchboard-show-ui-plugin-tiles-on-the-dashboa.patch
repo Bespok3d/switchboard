@@ -1,4 +1,4 @@
-From 90c11c12953e228a5eb8d42af93ea5cd3c5d4bdb Mon Sep 17 00:00:00 2001
+From e9adfd1dfa690bdabdf8d7638d96c9634950259f Mon Sep 17 00:00:00 2001
 From: Lucio <unlucio@gmail.com>
 Date: Tue, 1 Dec 2026 03:37:00 +0100
 Subject: [PATCH 2/4] feat(switchboard): show ui-plugin tiles on the dashboard

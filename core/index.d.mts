@@ -5,6 +5,10 @@
 
 export interface VueLike {
   observable<T extends object> (state: T): T
+  /** Vue.component: with only a name it returns the registered component, if any. */
+  component (name: string, definition?: unknown): unknown
+  /** Vue.directive: with only a name it returns the registered directive, if any. */
+  directive (name: string, definition?: unknown): unknown
 }
 
 export interface UiAdapter {
@@ -15,6 +19,25 @@ export interface UiAdapter {
   readonly fieldProps: Readonly<Record<string, unknown>>
   readonly switchClass: string
   readonly dividerClass: string
+  readonly spoolman: UiSpoolman
+}
+
+/** What the UI keeps of Spoolman, and its own spool dialogs for an AFC lane and for a tool. */
+export interface UiSpoolman {
+  installed (store: unknown): boolean
+  address (store: unknown): string | undefined
+  spools (store: unknown): unknown[]
+  readonly refreshAction: string
+  laneSpoolDialog (lanePort: LanePort): object
+  toolSpoolDialog (lanePort: LanePort): object
+}
+
+/** How a lane's or a tool's spool dialog reaches the UI and the printer for its ui-plugin. */
+export interface LanePort {
+  readonly store: unknown
+  printer (): Record<string, unknown>
+  gcode (script: string): Promise<unknown>
+  notify (message: string): void
 }
 
 export interface TileRegistry {
@@ -35,12 +58,24 @@ export interface PanelEntry {
 export interface SwitchboardHost {
   vue: VueLike
   registry: TileRegistry
+  /** The UI's own Vuex store, handed to ui-plugins as it is. */
+  store: unknown
+  /**
+   * The UI's own Moonraker socket (Vue.$socket), handed to each ui-plugin as it is when it mounts. A
+   * function, because the UIs set up their socket after the switchboard file is loaded.
+   */
+  socket: () => unknown
+  /** Parts registered by name before any ui-plugin mounts. A name the UI already has keeps its own. */
+  globalParts?: {
+    components?: Record<string, unknown>
+    directives?: Record<string, unknown>
+  }
   connection: {
     getItem (namespace: string): Promise<{ value?: unknown } | undefined>
     postItem (namespace: string, key: string, value: unknown): Promise<unknown>
     gcodeScript (script: string): Promise<unknown>
     /** Moonraker's server.files.get_directory for a path under its roots. */
-    listFolder (path: string): Promise<{ files: { filename: string }[] }>
+    listFolder (path: string): Promise<{ dirs: { dirname: string }[], files: { filename: string }[] }>
     /** A one-use token for one HTTP request to Moonraker, or null when the UI is not logged in. */
     requestToken (): Promise<string | null>
   }
@@ -59,6 +94,11 @@ export interface SwitchboardHost {
   }
   fetch?: typeof fetch
   importSource?: (sourceText: string) => Promise<unknown>
+  /**
+   * The addresses the files of a folder ui-plugin are imported from. Blob URLs when left out. A
+   * host that passes its own `importSource` passes addresses that importer can import.
+   */
+  moduleUrls?: { create (sourceText: string): string, release (moduleUrl: string): void }
 }
 
 export interface Switchboard {
@@ -85,5 +125,7 @@ export function panelTitle (registry: TileRegistry, panelName: string): string |
 export function panelsToSave (registry: TileRegistry, shownPanels: PanelEntry[], storedPanels: PanelEntry[] | undefined): PanelEntry[]
 export function createSwitchboard (host: SwitchboardHost): Switchboard
 export function isMissingFolderError (error: unknown): boolean
+/** Keys a glob of component files by file name, and drops a name two files share. */
+export function componentsByFileName<Component> (componentsByPath: Record<string, Component>): Record<string, Component>
 export function uncachedObjects<Objects extends Record<string, string[] | null>> (objects: Objects): Objects & Record<string, string[] | null>
 export function uncachedListParams (): Record<string, null>

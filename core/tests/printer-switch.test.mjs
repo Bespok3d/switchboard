@@ -365,3 +365,40 @@ test('a slow onMount that adds a tile after a switch is refused, and leaves no t
   assert.deepEqual(host.notices, [])
   assert.deepEqual(switchboard.state.uiPlugins, [])
 })
+
+test('after a switch, the new printer\'s UI plugins mount once the onError of a failed one is done', async () => {
+  const gate = {}
+  const onErrorStarted = new Promise(resolve => { gate.arrive = resolve })
+  const mounts = []
+  const host = fakeHost({
+    adapter: fluiddAdapter,
+    uiPluginFiles: {
+      'toolhead.mjs': uiPluginModule({
+        id: 'toolhead-extra',
+        onMount: function patchToolhead (api) { api.patchTile('toolhead', throwBadPatch) },
+        onError: function waitForCleanup () {
+          gate.arrive()
+          return new Promise(resolve => { gate.open = resolve })
+        }
+      })
+    },
+    filesByPrinter: {
+      [SECOND_PRINTER_URL]: { 'lamp.mjs': uiPluginModule({ id: 'lamp', onMount: function recordMount () { mounts.push('lamp') } }) }
+    }
+  })
+  const switchboard = createSwitchboard(host)
+  await switchboard.start(FIRST_PRINTER_URL)
+  resolveTile(host.registry, 'toolhead-card', { ToolheadCard: ownToolhead })
+  await onErrorStarted
+
+  const secondLoad = switchTo({ switchboard, connected: host.connected }, SECOND_PRINTER_URL)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(mounts, [], 'not while the onError still runs')
+  gate.open()
+  await secondLoad
+  assert.deepEqual(mounts, ['lamp'])
+})
+
+function throwBadPatch () {
+  throw new Error('bad patch')
+}

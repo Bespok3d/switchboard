@@ -14,6 +14,9 @@ import { hostFetch, withLoginToken } from './moonraker-request.mjs'
 export function createUiPluginApi (board, uiPlugin) {
   return Object.freeze({
     vue: board.host.vue,
+    ui: board.registry.adapter.uiName,
+    store: board.host.store,
+    socket: board.host.socket(),
     addTile: tile => addTile(board, uiPlugin, tile),
     patchTile: (sharedName, patcher) => patchTile(board, uiPlugin, sharedName, patcher),
     get printer () { return board.host.printerState() },
@@ -21,6 +24,9 @@ export function createUiPluginApi (board, uiPlugin) {
     moonrakerFetch: (path, request) => moonrakerFetch(board, uiPlugin, path, request),
     gcode: script => sendGcode(board, uiPlugin, script),
     notify: message => notifyFromUiPlugin(board, uiPlugin, message),
+    spoolman: spoolmanApi(board, uiPlugin),
+    laneSpoolDialog: board.registry.adapter.spoolman.laneSpoolDialog(lanePort(board, uiPlugin)),
+    toolSpoolDialog: board.registry.adapter.spoolman.toolSpoolDialog(lanePort(board, uiPlugin)),
     settings: Object.freeze({
       get: key => configValue(board.state.settings, uiPlugin, key),
       set: (key, value) => saveSettingValue(board, uiPlugin, key, value)
@@ -30,7 +36,8 @@ export function createUiPluginApi (board, uiPlugin) {
 
 // A failed ui-plugin, or one of a printer the user switched away from, was already cleared off the
 // page, but its timers and handlers may still call the api: whatever it tries to add, send or save
-// is refused, so nothing reaches the printer in front of the user.
+// through Switchboard is refused, so none of it reaches the printer in front of the user. The UI's
+// own store and socket are not Switchboard's to refuse; the ui-plugin undoes their use in onUnmount.
 function refuseWhenStopped (board, uiPlugin) {
   if (hasStopped(board, uiPlugin)) throw stoppedError(uiPlugin)
 }
@@ -57,6 +64,33 @@ async function moonrakerFetch (board, uiPlugin, path, request) {
 function notifyFromUiPlugin (board, uiPlugin, message) {
   if (hasStopped(board, uiPlugin)) return
   board.host.notify(`${uiPlugin.title}: ${message}`, 'info')
+}
+
+// Each UI keeps Spoolman's spools in a store module of its own, and works out Spoolman's address in a
+// way of its own: the adapter knows where.
+function spoolmanApi (board, uiPlugin) {
+  const spoolman = board.registry.adapter.spoolman
+  const store = board.host.store
+  return Object.freeze({
+    get installed () { return spoolman.installed(store) },
+    get address () { return spoolman.address(store) },
+    get spools () { return spoolman.spools(store) },
+    refresh: () => refreshSpools(board, uiPlugin)
+  })
+}
+
+function refreshSpools (board, uiPlugin) {
+  if (hasStopped(board, uiPlugin)) return Promise.reject(stoppedError(uiPlugin))
+  return Promise.resolve(board.host.store.dispatch(board.registry.adapter.spoolman.refreshAction))
+}
+
+function lanePort (board, uiPlugin) {
+  return Object.freeze({
+    store: board.host.store,
+    printer: () => board.host.printerState(),
+    gcode: script => sendGcode(board, uiPlugin, script),
+    notify: message => notifyFromUiPlugin(board, uiPlugin, message)
+  })
 }
 
 function addTile (board, uiPlugin, tile) {

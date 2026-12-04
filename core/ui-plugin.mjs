@@ -21,6 +21,7 @@ const SHAPE_RULES = Object.freeze([
   { holds: hasKebabCapabilities, problem: 'Its capabilities must be a list of lower-case words joined by dashes.' },
   { holds: hasOnMount, problem: 'It has no onMount function.' },
   { holds: hasOnUnmountFunction, problem: 'Its onUnmount must be a function.' },
+  { holds: hasOnErrorFunction, problem: 'Its onError must be a function.' },
   { holds: hasTextTitle, problem: 'Its title must be text.' },
   { holds: hasValidSettings, problem: 'Its settings must be a list of { key, label, type, default } with unique keys.' }
 ])
@@ -60,7 +61,8 @@ export function describeUiPlugin (loadedFile, uiName) {
 function lifecycleOf (uiPlugin) {
   return {
     onMount: uiPlugin.onMount.bind(uiPlugin),
-    onUnmount: uiPlugin.onUnmount?.bind(uiPlugin)
+    onUnmount: uiPlugin.onUnmount?.bind(uiPlugin),
+    onError: uiPlugin.onError?.bind(uiPlugin)
   }
 }
 
@@ -103,6 +105,7 @@ function invalidUiPlugin (file, problem) {
     settingsSchema: Object.freeze([]),
     onMount: null,
     onUnmount: undefined,
+    onError: undefined,
     status: 'invalid',
     problem
   })
@@ -130,6 +133,10 @@ function hasOnMount (uiPlugin) {
 
 function hasOnUnmountFunction (uiPlugin) {
   return uiPlugin.onUnmount === undefined || typeof uiPlugin.onUnmount === 'function'
+}
+
+function hasOnErrorFunction (uiPlugin) {
+  return uiPlugin.onError === undefined || typeof uiPlugin.onError === 'function'
 }
 
 function hasTextTitle (uiPlugin) {

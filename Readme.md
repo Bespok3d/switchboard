@@ -48,6 +48,9 @@ export default {
   },
   onUnmount () {
     // optional; runs after the stop function
+  },
+  onError (error) {
+    // optional; runs with the error when the ui-plugin fails, before it leaves the page
   }
 }
 
@@ -63,7 +66,8 @@ function stopCamera (cameraTimer) {
 plugins with the reason, and does not run it.
 
 `onMount` runs when the ui-plugin joins the page, and may be async. `onUnmount` runs when it leaves
-the page: when the user switches to another printer, or when the ui-plugin fails. It must clear the
+the page: when the user switches to another printer, or when the ui-plugin fails, after its
+`onError`. It must clear the
 ui-plugin's timers, listeners and requests. It runs once for every `onMount` that was called, also
 when `onMount` threw; when `onMount` is still running, `onUnmount` runs as soon as it ends. It may be
 async, and when it throws or rejects Switchboard logs it. The ui-plugin has already left the page
@@ -87,7 +91,10 @@ Its `onMount` gets an `api`, the same in both UIs:
 
 | Name                                            | What it does                                                                           |
 | ----------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `ui`                                            | `'fluidd'` or `'mainsail'`: the UI the ui-plugin runs in                               |
 | `vue`                                           | The UI's own Vue, to build components with                                             |
+| `store`                                         | The UI's own Vuex store                                                                |
+| `socket`                                        | The UI's own Moonraker socket                                                          |
 | `addTile({ name, title, component })`           | Adds a dashboard tile in the UI's own frame                                            |
 | `patchTile(sharedName, patch)`                  | Changes one of the UI's own tiles: `patch` takes its component and returns the new one |
 | `printer`                                       | The printer state the UI already keeps                                                 |
@@ -119,6 +126,9 @@ at once.
 
 Needs git, Node 24 and corepack (Fluidd), npm (Mainsail). The build packs `@bespok3d/switchboard`
 from this checkout and installs it into the UI, so it never downloads Switchboard.
+Before building, it runs the checks the UI's own CI runs and stops if one fails: Fluidd's lint, type
+check, unit tests and circular-import check; Mainsail's lint, format check and unit tests.
+Mainsail's Cypress run is left out: its browser binary is not installed.
 
 ```sh
 scripts/build.sh fluidd     # result in dist/fluidd/

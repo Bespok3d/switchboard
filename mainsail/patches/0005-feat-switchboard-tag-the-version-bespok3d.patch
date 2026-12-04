@@ -1,0 +1,48 @@
+From 2d4a4606b128f5a982f47a346f5999b28d98947b Mon Sep 17 00:00:00 2001
+From: Lucio <unlucio@gmail.com>
+Date: Thu, 3 Dec 2026 11:34:14 +0100
+Subject: [PATCH] feat(switchboard): tag the version -bespok3d
+
+The About dialog and the client name sent to Moonraker now say v2.19.0-bespok3d, so anyone can tell a Switchboard build from vanilla Mainsail. The version is read from package.json at build time: vite-plugin-package-version reads it from npm's environment, which a build that runs vite directly does not have, so it showed v0.0.0. The plugin stays in package.json so the lockfile is untouched. The .version and release_info.json files keep the plain release, which Moonraker's update manager compares.
+---
+ vite.config.ts | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/vite.config.ts b/vite.config.ts
+index 48b2483..baf5914 100644
+--- a/vite.config.ts
++++ b/vite.config.ts
+@@ -1,5 +1,4 @@
+ import vue from '@pedrolamas/plugin-vue2'
+-import version from 'vite-plugin-package-version'
+ import { defineConfig } from 'vitest/config'
+ 
+ import Components from 'unplugin-vue-components/vite'
+@@ -8,6 +7,7 @@ import { checker } from 'vite-plugin-checker'
+ 
+ import path from 'path'
+ import buildVersion from './src/plugins/build-version'
++import { version } from './package.json'
+ import buildReleaseInfo from './src/plugins/build-release_info'
+ import { VitePWA, VitePWAOptions } from 'vite-plugin-pwa'
+ import postcssNesting from 'postcss-nesting'
+@@ -80,7 +80,6 @@ export default defineConfig({
+         buildVersion(),
+         buildReleaseInfo(),
+         vue(),
+-        version(),
+         checker({
+             typescript: {
+                 root: path.resolve(__dirname),
+@@ -140,6 +139,8 @@ export default defineConfig({
+     // 'global' is required by node polyfills (stream-browserify, events) at runtime
+     define: {
+         global: 'globalThis',
++        // The -bespok3d tag tells a Switchboard build from vanilla Mainsail.
++        'import.meta.env.PACKAGE_VERSION': JSON.stringify(`${version}-bespok3d`),
+     },
+ 
+     // Vite 8 transforms TS via Oxc, which (unlike the build) does not auto-detect
+-- 
+2.54.0 (Apple Git-157)
+

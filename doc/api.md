@@ -1,11 +1,15 @@
 # The api
 
-`onMount(api)` gets one `api`. It is the same in Fluidd and in Mainsail, and it cannot be changed.
-How a UI plugin is written and loaded is in [ui-plugins.md](ui-plugins.md).
+`onMount(api)` gets one `api`. It cannot be changed. Every call works the same in Fluidd and in
+Mainsail, except `store` and `socket`, which are each UI's own. How a UI plugin is written and
+loaded is in [ui-plugins.md](ui-plugins.md).
 
 | Name                                            | What it does                                                         |
 | ----------------------------------------------- | -------------------------------------------------------------------- |
 | `vue`                                           | The UI's own Vue 2, to build components with                         |
+| `ui`                                            | `'fluidd'` or `'mainsail'`: the UI the UI plugin runs in             |
+| `store`                                         | The UI's own Vuex store                                              |
+| `socket`                                        | The UI's own Moonraker socket                                        |
 | `addTile({ name, title, component })`           | Adds a dashboard tile in the UI's own frame                          |
 | `patchTile(sharedName, patch)`                  | Changes one of the UI's own tiles                                    |
 | `printer`                                       | Every Klipper object the UI keeps, by name                           |
@@ -13,12 +17,46 @@ How a UI plugin is written and loaded is in [ui-plugins.md](ui-plugins.md).
 | `moonrakerFetch(path, request)`                 | `fetch` of a Moonraker path, with the UI's own login                 |
 | `gcode(script)`                                 | Sends G-code to the printer                                          |
 | `notify(message)`                               | Shows a notice to the user                                           |
+| `spoolman`                                      | Spoolman as the UI knows it: installed, address, spools, refresh     |
+| `laneSpoolDialog`                               | The UI's own spool dialog for an AFC lane, as a component            |
+| `toolSpoolDialog`                               | The UI's own Spoolman spool dialog for a tool, as a component        |
 | `settings.get(key)`, `settings.set(key, value)` | Reads and saves this UI plugin's settings                            |
 
 ## vue
 
 The Vue the UI itself runs, Vue 2. Use it for `vue.observable` state and to
 build components. A component may be an object or a function, as Vue 2 takes it.
+
+### Parts by name
+
+A render function can use the UI's parts by name, as the UI's own templates do:
+
+- every Vuetify 2 component and directive, in both UIs: `h('v-btn', ...)`, `directives: [{ name: 'ripple' }]`;
+- the UI's own components, by their file name: `h('app-btn', ...)` in Fluidd. They differ
+  between the UIs, so check `ui` first. A file name two of the UI's files share is not there.
+  They load on first use, so the first render shows them a moment later.
+
+## ui
+
+`'fluidd'` or `'mainsail'`: the UI the UI plugin runs in. Use it before `store`, `socket` or a part
+only one UI has.
+
+## store
+
+The UI's own Vuex 3 store, as the UI uses it: `store.state`, `store.getters`, `store.watch`,
+`store.subscribe`, `store.dispatch`, `store.commit`. Fluidd and Mainsail keep different state, so
+read the UI's own source for the names, and check `ui` first.
+
+A watch or subscription keeps running after the UI plugin stops. Undo it in `onUnmount`: both
+`store.watch` and `store.subscribe` return the function that does it.
+
+## socket
+
+The UI's own Moonraker socket (`Vue.$socket` in both UIs), with the UI's own login. Its calls differ
+between Fluidd and Mainsail: read the UI's own source, and check `ui` first.
+
+Unlike `gcode` and `moonrakerFetch`, it is not stopped with the UI plugin: after a stop it still
+reaches the printer the UI is connected to now. Stop using it in `onUnmount`.
 
 ## addTile({ name, title, component, titleActions })
 
@@ -159,6 +197,57 @@ during a print. Check `print_stats.state` before you send anything that must not
 Shows a notice to the user, as `<title>: <message>`. There is one kind of notice. Fluidd shows it
 as its own notice, for 2 seconds. Mainsail shows it as its own toast, for 3 seconds.
 
+## spoolman
+
+What the UI itself knows of Spoolman. Read in a render function, a change redraws the tile.
+
+| Name        | What it is                                                                          |
+| ----------- | ----------------------------------------------------------------------------------- |
+| `installed` | `true` when Moonraker has its Spoolman part on                                      |
+| `address`   | Spoolman's web address, worked out the way the UI does it. `undefined` without one  |
+| `spools`    | The spools the UI has loaded from Spoolman                                          |
+| `refresh()` | Has the UI load the spools again. Returns a promise                                 |
+
+## laneSpoolDialog
+
+The dialog the UI's own AFC lane opens when the user clicks its spool, as a component with the
+props `lane`, the lane's name, and `value`, `true` to show it. It emits `input` with `false` when it
+closes: set `value` back to `false` then, or the next `true` shows nothing.
+
+```js
+h(api.laneSpoolDialog, {
+  props: { lane: 'lane1', value: this.dialogShown },
+  on: { input: shown => { this.dialogShown = shown } }
+})
+```
+
+| UI       | With Spoolman                                                             | Without Spoolman            |
+| -------- | ------------------------------------------------------------------------- | --------------------------- |
+| Fluidd   | Its spool picker. The spool picked is sent with `SET_SPOOL_ID` by `gcode` | Its lane filament dialog    |
+| Mainsail | Its lane spool dialog, which sends `SET_SPOOL_ID` itself                  | Its lane filament dialog    |
+
+In Fluidd, the picker's "enter by hand" opens the lane filament dialog, as in Fluidd's own AFC lane.
+In Mainsail, the dialog sends through Mainsail's own socket, so a stop does not refuse it.
+
+## toolSpoolDialog
+
+The spool dialog the UI's own Spoolman part opens for a tool, as a component with the props `tool`,
+the tool's macro name such as `'T0'`, and `value`, `true` to show it. It emits `input` with `false`
+when it closes, as `laneSpoolDialog` does.
+
+```js
+h(api.toolSpoolDialog, {
+  props: { tool: 'T0', value: this.dialogShown },
+  on: { input: shown => { this.dialogShown = shown } }
+})
+```
+
+The UI's own dialog sets the macro's `spool_id` with `SET_GCODE_VARIABLE`, and saves it with
+`SAVE_VARIABLE` when the printer has `[save_variables]`. Fluidd also makes the spool picked the
+active spool when the macro's `active` is set; Mainsail also writes the tool's filament for
+OrcaSlicer. Both send through the UI's own socket, so a stop does not refuse them. Without Spoolman,
+it emits `input` with `false` at once and shows nothing.
+
 ## settings.get(key) and settings.set(key, value)
 
 `settings.get(key)` returns the saved value, or the `default` of that key in `settings`. Read in a
@@ -173,14 +262,20 @@ characters than letters, digits, `_` and `-`.
 ## After a stop
 
 A UI plugin stops when it fails, or when the user switches to another printer. Its timers and
-handlers may still call the `api`. Then nothing reaches the printer in front of the user:
+handlers may still call the `api`. Switchboard's own calls then send nothing to the printer in front
+of the user. `store` and `socket` are the UI's own and are not stopped: undo what the UI plugin
+started with them in `onUnmount`.
 
-| Call                                      | After a stop                                   |
-| ----------------------------------------- | ---------------------------------------------- |
-| `addTile`, `patchTile`                    | Throws `The UI plugin <id> has stopped.`       |
-| `moonrakerFetch`, `gcode`, `settings.set` | Rejects with `The UI plugin <id> has stopped.` |
-| `notify`                                  | Does nothing                                   |
-| `moonrakerUrl`                            | `null`                                         |
-| `settings.get`                            | Works. After a printer switch, the `default`   |
-| `printer`                                 | The state of the printer now on the page       |
-| `vue`                                     | Works                                          |
+| Call                                      | After a stop                                                  |
+| ----------------------------------------- | ------------------------------------------------------------- |
+| `addTile`, `patchTile`                    | Throws `The UI plugin <id> has stopped.`                      |
+| `moonrakerFetch`, `gcode`, `settings.set` | Rejects with `The UI plugin <id> has stopped.`                |
+| `spoolman.refresh`                        | Rejects with `The UI plugin <id> has stopped.`                |
+| `notify`                                  | Does nothing                                                  |
+| `moonrakerUrl`                            | `null`                                                        |
+| `settings.get`                            | Works. After a printer switch, the `default`                  |
+| `printer`                                 | The state of the printer now on the page                      |
+| `vue`, `ui`                               | Work                                                          |
+| `store`, `socket`                         | Work, on the printer now on the page                          |
+| `spoolman` values, `laneSpoolDialog`      | Work. In Fluidd, the spool picked is not sent                 |
+| `toolSpoolDialog`                         | Works, through the UI's own socket                            |

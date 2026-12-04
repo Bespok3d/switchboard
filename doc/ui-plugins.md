@@ -6,9 +6,13 @@ UIs, loads it and gives it one `api` that works the same in both. Every `api` ca
 
 ## The file
 
-A UI plugin is one `.mjs` file. A Bespok3d plugin places it on the printer with the `ui-module`
-class, under the name `<plugin name>.mjs`; the template shows how. Keep the plugin name, the file
-name and the `id` the same, as the template does.
+A UI plugin is one `.mjs` file, or a folder of `.mjs` files. A Bespok3d plugin places it on the
+printer with the `ui-module` class, under the name `<plugin name>.mjs` or `<plugin name>`; the
+template shows how. Keep the plugin name, the file or folder name and the `id` the same, as the
+template does.
+
+A folder UI plugin runs its `index.mjs`, which exports the UI plugin as below. Its files import each
+other with `./<file name>.mjs`; see How it is loaded.
 
 In this example `HelloCard` and `refresh` stand for the UI plugin's own code; the template has a
 whole one that runs.
@@ -45,24 +49,40 @@ function stopPolling (pollTimer) {
 | `settings`              | no       | The settings the user can change. See Settings                                 |
 | `onMount(api)`          | yes      | Runs when the UI plugin joins the page. See Life cycle                         |
 | `onUnmount()`           | no       | Runs when it leaves the page. See Life cycle                                   |
+| `onError(error)`        | no       | Runs when it fails, with the error. See When it fails                          |
 
-`onMount` and `onUnmount` are called with `this` set to the exported object. The stop function is
+`onMount`, `onUnmount` and `onError` are called with `this` set to the exported object. The stop function is
 not: pass it what it needs with `bind`, as the template does.
 
 ## How it is loaded
 
 Switchboard lists the folder `config/bespok3d/moonraker/ui-modules/` on the printer, through the
-UI's own Moonraker connection. It skips hidden files and every file that does not end in `.mjs`,
-and takes the rest in file name order. It downloads each one with the UI's login, so it works
+UI's own Moonraker connection. It skips hidden files and folders and every file that does not end
+in `.mjs`, and takes the rest in name order. It downloads each file with the UI's login, so it works
 behind a proxy, on any port and with Moonraker logins on.
+
+For a folder, it downloads every `.mjs` file in it, and runs `index.mjs`. A folder's files can
+import each other:
+
+Every folder there that is not hidden is a UI plugin: keep nothing else there.
+
+- Only with a static `import ... from './<file name>.mjs'`, `export ... from './<file name>.mjs'`
+  or `import './<file name>.mjs'`. Never from a sub-folder, `../`, and never with `import()`.
+- Switchboard finds these imports by their text, so one written in a comment or a string counts
+  too: delete an old import, do not comment it out.
+- A file imported by several files runs once per mount.
+- Two files that import each other, directly or through others, are refused.
+- Only `.mjs` files are downloaded. Other files in the folder, like images, are not reachable.
 
 The file then runs from its text, not from an address. So:
 
-- It can import only full URLs, like `https://...`. Never a file next to it.
+- It can import only full URLs, like `https://...`, and, in a folder, the files next to it as above.
 - `import.meta.url` is not the file's address.
 - It reaches the printer with `api.moonrakerUrl` and `api.moonrakerFetch`, never with a guessed address.
-- Every mount runs the file again. State at the top of the file starts fresh, and code at the top
-  of the file runs again: keep side effects, like defining a custom element, in `onMount`.
+- Every mount runs the file again, and, in a folder, every file `index.mjs` imports, directly or
+  through others. A file nothing imports is downloaded but never runs. State at the top of a file
+  starts fresh, and code at the top of a file runs again: keep side effects, like defining a custom
+  element, in `onMount`.
 - A module it imports runs only once per page. It must keep no state of its own.
 
 ## Life cycle
@@ -121,8 +141,14 @@ or when one of its patches throws or returns no component. Then:
 
 - the user sees a notice: `<title> stopped: <the error>`;
 - its tiles are removed, and a patched tile goes back to the UI's own;
-- it leaves the page as above;
+- its `onError` runs with the error, then it leaves the page as above;
 - the other UI plugins keep running.
+
+`onError` runs once the UI plugin has stopped, so its `api` calls are refused. When the UI plugin
+fails while its `onMount` still runs, `onError` waits for that `onMount` to end. The page does not
+wait for `onError`; its stop function and `onUnmount` do, for 10 seconds at most. After a switch to
+another printer, the new printer's UI plugins mount once they are all done. When `onError` throws
+or rejects, Switchboard logs it in the browser console.
 
 An error the UI plugin catches itself does not stop it. The template catches a failed request and
 shows it on its tile.
@@ -175,7 +201,8 @@ This UI has Switchboard Y." and does not run it.
 
 Set it to the Switchboard version that first had everything your UI plugin uses. Every call in
 [api.md](api.md) and every rule here is in `'0.1.0-pre.7'`, except `titleActions` in `addTile`,
-which is in `'0.1.0-pre.8'`. When a later Switchboard adds something you use, its entry in
+which is in `'0.1.0-pre.8'`, and `api.ui`, `api.store`, `api.socket`, `onError` and a folder UI
+plugin, which are in `'0.1.0-pre.10'`. When a later Switchboard adds something you use, its entry in
 [../CHANGELOG.md](../CHANGELOG.md) names it: use that version.
 
 ## How it looks
@@ -209,13 +236,13 @@ On a printer whose Fluidd or Mainsail carries Switchboard, a UI plugin file can 
 building a Bespok3d plugin. On a printer with the Bespok3d app, that is the Fluidd or Mainsail
 plugin installed from the app.
 
-1. Put the `.mjs` file in the folder `bespok3d/moonraker/ui-modules/` of the printer's config files.
-   Create the folder when it is missing.
+1. Put the `.mjs` file, or the folder, in the folder `bespok3d/moonraker/ui-modules/` of the
+   printer's config files. Create the folder when it is missing.
    In Fluidd: Configuration, open the folder, and drag the file into it. Its upload button does not
    offer `.mjs` files. In Mainsail: Machine, open the folder, and upload or drag the file.
 2. Reload the page. Settings > UI plugins lists it, with its state.
 3. After a change, upload it again and reload.
-4. When done, delete the file there and reload.
+4. When done, delete the file or folder there and reload.
 
 A file put there by hand is not a Bespok3d plugin: the app does not list it, update it or remove it.
 
@@ -232,7 +259,7 @@ could not load the UI plugins", with the error. With no file it says "No UI plug
 | Off                       | The user turned it off                                       |
 | Off: another UI plugin... | Another UI plugin won its capability                         |
 | Failed: ...               | It failed, with the error                                    |
-| Not loaded: ...           | The file breaks a rule, with the reason. Listed by file name |
+| Not loaded: ...           | The file breaks a rule, with the reason. Listed by file name, or by folder name and `/` |
 
 The reasons for "Not loaded":
 
@@ -243,11 +270,16 @@ The reasons for "Not loaded":
 - `It needs Switchboard X or newer. This UI has Switchboard Y.`
 - `It has no onMount function.`
 - `Its onUnmount must be a function.`
+- `Its onError must be a function.`
 - `Its title must be text.`
 - `Its settings must be a list of { key, label, type, default } with unique keys.`
 - `It has no default export.`
 - `It could not be loaded: <the error>`: the download or the import failed, for example a syntax
-  error.
+  error. For a folder, also:
+  - `The folder <folder> has no index.mjs.`
+  - `<file> imports ./<other file>, which is not in the folder <folder>.`
+  - `Its files import each other in a loop: <file> imports <file> imports ...`
+  - `<file> imports <path>: a file can only import the .mjs files next to it, as ./<file name>.mjs.`
 - `The UI plugin in <file> already uses the id <id>.`: two files share an id. The first one in file
   name order runs.
 

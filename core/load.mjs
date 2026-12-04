@@ -3,9 +3,9 @@
 // Loads the ui-plugins of the printer the UI is connected to, and takes them all off the page again
 // when the user switches to another printer, so the page shows what that printer alone would show.
 
-import { failUiPlugin, hasStopped, holdNextLoad, startUnmount, updateUiPlugin, waitForLeavingUiPlugins } from './board.mjs'
+import { failUiPlugin, hasStopped, holdNextLoad, startUnmount, takeFailureWhileMounting, updateUiPlugin, waitForLeavingUiPlugins } from './board.mjs'
 import { createUiPluginApi } from './api.mjs'
-import { importInBrowser, importModules, listModuleFiles } from './loader.mjs'
+import { browserModuleUrls, importInBrowser, importModules, listModuleFiles } from './loader.mjs'
 import { hostFetch } from './moonraker-request.mjs'
 import { describeUiPlugin, errorText, rejectDuplicateIds } from './ui-plugin.mjs'
 import { selectUiPlugins } from './selection.mjs'
@@ -98,7 +98,8 @@ function uiPluginReader (host) {
   return {
     connection: host.connection,
     fetchFn: hostFetch(host),
-    importFn: host.importSource ?? importInBrowser
+    importFn: host.importSource ?? importInBrowser,
+    moduleUrls: host.moduleUrls ?? browserModuleUrls
   }
 }
 
@@ -117,11 +118,12 @@ async function runMount (board, uiPlugin) {
 }
 
 // Every onMount that was called gets its onUnmount: one that threw, or that lost its printer or
-// failed while it ran, is unmounted as soon as it ends. That unmount holds the next load on its own.
+// failed while it ran, is unmounted as soon as it ends, after its onError when it failed. That
+// unmount holds the next load on its own.
 async function mountThenSettle (board, uiPlugin) {
   const outcome = await mountOutcome(board, uiPlugin)
   settleMount(board, uiPlugin, outcome)
-  if (hasStopped(board, uiPlugin)) startUnmount(board, { ...uiPlugin, stopMount: outcome.stopMount })
+  if (hasStopped(board, uiPlugin)) startUnmount(board, { ...uiPlugin, stopMount: outcome.stopMount }, takeFailureWhileMounting(board, uiPlugin))
 }
 
 async function mountOutcome (board, uiPlugin) {

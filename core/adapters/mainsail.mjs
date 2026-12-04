@@ -6,6 +6,7 @@
 import { UI_PLUGIN_TILE_PREFIX, isUiPluginTileId, registeredTileIds, registeredTileTitle } from '../tiles.mjs'
 import { withHiddenEntries } from '../layout.mjs'
 import { framedContent } from './frame.mjs'
+import { mainsailSpoolman } from './mainsail-spoolman.mjs'
 
 const PANEL_SUFFIX = '-panel'
 const TITLE_ACTIONS_SLOT = 'buttons'
@@ -17,7 +18,8 @@ export const mainsailAdapter = Object.freeze({
   settingsSection,
   fieldProps: Object.freeze({ outlined: true, dense: true, hideDetails: 'auto' }),
   switchClass: 'mt-0',
-  dividerClass: 'my-2'
+  dividerClass: 'my-2',
+  spoolman: mainsailSpoolman
 })
 
 function tileComponentName (tileName) {

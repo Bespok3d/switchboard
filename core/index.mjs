@@ -7,6 +7,7 @@
 import { createBoard } from './board.mjs'
 import { start, stop } from './load.mjs'
 import { createSettingsPage } from './settings-page.mjs'
+import { registerGlobalParts } from './global-parts.mjs'
 
 export { createTileRegistry, isUiPluginTileId, registeredTileIds, resolveTile } from './tiles.mjs'
 export { sharedTileNames } from './tile-map.mjs'
@@ -14,8 +15,10 @@ export { fluiddAdapter, containersToSave, dashboardContainers } from './adapters
 export { mainsailAdapter, panelTitle, panelsToSave, possiblePanelNames } from './adapters/mainsail.mjs'
 export { uncachedListParams, uncachedObjects } from './uncached-request.mjs'
 export { isMissingFolderError } from './loader.mjs'
+export { componentsByFileName } from './global-parts.mjs'
 
 export function createSwitchboard (host) {
+  registerGlobalParts(host.vue, host.globalParts)
   const board = createBoard(host)
   return Object.freeze({
     state: board.state,

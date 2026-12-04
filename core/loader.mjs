@@ -3,12 +3,17 @@
 // Finds the ui-plugin files of the printer the UI is connected to, and runs each one. Both go
 // through the UI's own Moonraker connection, at its address and with its login, so a printer behind
 // a proxy or on any port loads its ui-plugins like the printer that served the page. A file that
-// fails is reported, never thrown.
+// fails is reported, never thrown. A ui-plugin is one `.mjs` file, or a folder whose `index.mjs` runs
+// and imports the other `.mjs` files next to it.
 
+import { linkFolder } from './folder-links.mjs'
 import { withLoginToken } from './moonraker-request.mjs'
 
 export const UI_PLUGIN_FOLDER = 'config/bespok3d/moonraker/ui-modules'
 const UI_PLUGIN_EXTENSION = '.mjs'
+const FOLDER_ENTRY = 'index.mjs'
+// A folder ui-plugin is listed, and keyed on the board, by its name with this mark after it.
+const FOLDER_MARK = '/'
 const MISSING_FOLDER_CODE = 400
 const MISSING_FOLDER_MESSAGE = 'Directory does not exist'
 
@@ -28,16 +33,24 @@ function emptyWhenMissing (error) {
 }
 
 function uiPluginFileNames (listing) {
-  if (!Array.isArray(listing?.files)) throw new Error(`The UI plugin folder ${UI_PLUGIN_FOLDER} did not answer with a file list.`)
-  return listing.files
-    .map(entry => entry?.filename)
-    .filter(isUiPluginFileName)
+  if (!isFolderListing(listing)) throw new Error(`The UI plugin folder ${UI_PLUGIN_FOLDER} did not answer with a file list.`)
+  return [...sourceFileNames(listing), ...listing.dirs.map(entry => entry?.dirname).filter(isShownName).map(folderName => `${folderName}${FOLDER_MARK}`)]
     .sort(byFileName)
 }
 
+function isFolderListing (listing) {
+  return Array.isArray(listing?.files) && Array.isArray(listing?.dirs)
+}
+
+function sourceFileNames (listing) {
+  return listing.files
+    .map(entry => entry?.filename)
+    .filter(fileName => isShownName(fileName) && fileName.endsWith(UI_PLUGIN_EXTENSION))
+}
+
 // Moonraker lists hidden files too, such as the ._ copies a Mac leaves next to each file it writes.
-function isUiPluginFileName (fileName) {
-  return typeof fileName === 'string' && !fileName.startsWith('.') && fileName.endsWith(UI_PLUGIN_EXTENSION)
+function isShownName (name) {
+  return typeof name === 'string' && !name.startsWith('.')
 }
 
 // Code-point order, not localeCompare: the load order must not depend on the browser's language.
@@ -54,31 +67,68 @@ export function importModules (reader, printerUrl, fileNames) {
 
 async function importUiPluginFile (reader, printerUrl, fileName) {
   try {
-    return { file: fileName, module: await reader.importFn(await readUiPluginSource(reader, printerUrl, fileName)) }
+    return { file: fileName, module: await importUiPlugin(reader, printerUrl, fileName) }
   } catch (error) {
     return { file: fileName, error }
   }
 }
 
-// The error names the file, never the URL: the URL may carry a login token.
-async function readUiPluginSource (reader, printerUrl, fileName) {
-  const fileUrl = await uiPluginFileUrl(reader.connection, printerUrl, fileName)
+function importUiPlugin (reader, printerUrl, fileName) {
+  if (fileName.endsWith(FOLDER_MARK)) return importUiPluginFolder(reader, printerUrl, fileName.slice(0, -FOLDER_MARK.length))
+  return readUiPluginSource(reader, printerUrl, [fileName]).then(reader.importFn)
+}
+
+// The addresses of the linked files are released once the entry has run: by then the browser has
+// read every file it imports.
+async function importUiPluginFolder (reader, printerUrl, folderName) {
+  const sources = await readFolderSources(reader, printerUrl, folderName)
+  if (!sources.has(FOLDER_ENTRY)) throw new Error(`The folder ${folderName} has no ${FOLDER_ENTRY}.`)
+  const { entryText, madeUrls } = linkFolder({ folderName, sources, moduleUrls: reader.moduleUrls, entryName: FOLDER_ENTRY })
+  try {
+    return await reader.importFn(entryText)
+  } finally {
+    madeUrls.forEach(moduleUrl => reader.moduleUrls.release(moduleUrl))
+  }
+}
+
+async function readFolderSources (reader, printerUrl, folderName) {
+  const listing = await reader.connection.listFolder(`${UI_PLUGIN_FOLDER}/${folderName}`)
+  if (!isFolderListing(listing)) throw new Error(`The folder ${folderName} did not answer with a file list.`)
+  const fileNames = sourceFileNames(listing)
+  const sourceTexts = await Promise.all(fileNames.map(fileName => readUiPluginSource(reader, printerUrl, [folderName, fileName])))
+  return new Map(fileNames.map((fileName, index) => [fileName, sourceTexts[index]]))
+}
+
+// `filePath` is the file's path under the ui-plugin folder, one name per level. The error names the
+// file, never the URL: the URL may carry a login token.
+async function readUiPluginSource (reader, printerUrl, filePath) {
+  const fileUrl = await uiPluginFileUrl(reader.connection, printerUrl, filePath)
   const response = await reader.fetchFn(fileUrl, { cache: 'no-store' })
-  if (!response.ok) throw new Error(`The UI plugin file ${fileName} answered ${response.status}.`)
+  if (!response.ok) throw new Error(`The UI plugin file ${filePath.join('/')} answered ${response.status}.`)
   return response.text()
 }
 
-function uiPluginFileUrl (connection, printerUrl, fileName) {
-  return withLoginToken(connection, `${printerUrl}/server/files/${UI_PLUGIN_FOLDER}/${encodeURIComponent(fileName)}`)
+function uiPluginFileUrl (connection, printerUrl, filePath) {
+  return withLoginToken(connection, `${printerUrl}/server/files/${UI_PLUGIN_FOLDER}/${filePath.map(encodeURIComponent).join('/')}`)
 }
+
+// The addresses a file's text is imported from in the browser.
+export const browserModuleUrls = Object.freeze({
+  create: function createModuleUrl (sourceText) {
+    return URL.createObjectURL(new Blob([sourceText], { type: 'text/javascript' }))
+  },
+  release: function releaseModuleUrl (moduleUrl) {
+    URL.revokeObjectURL(moduleUrl)
+  }
+})
 
 // Runs the file from its text, not its URL: the browser keeps one module per URL, and a printer
 // switched back to must run each ui-plugin file again, with nothing kept from its last visit.
 export async function importInBrowser (sourceText) {
-  const moduleUrl = URL.createObjectURL(new Blob([sourceText], { type: 'text/javascript' }))
+  const moduleUrl = browserModuleUrls.create(sourceText)
   try {
     return await import(/* @vite-ignore */ moduleUrl)
   } finally {
-    URL.revokeObjectURL(moduleUrl)
+    browserModuleUrls.release(moduleUrl)
   }
 }

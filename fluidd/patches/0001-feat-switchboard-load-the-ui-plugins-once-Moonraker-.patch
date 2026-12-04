@@ -1,4 +1,4 @@
-From c3321aebad572957184cbf2ebe8585d601c7cdc0 Mon Sep 17 00:00:00 2001
+From 3834906e16fe30addd7db0f3590717c8c0f44a6f Mon Sep 17 00:00:00 2001
 From: Lucio <unlucio@gmail.com>
 Date: Tue, 1 Dec 2026 03:36:59 +0100
 Subject: [PATCH 1/4] feat(switchboard): load the ui-plugins once Moonraker is
@@ -6,11 +6,11 @@ Subject: [PATCH 1/4] feat(switchboard): load the ui-plugins once Moonraker is
 
 ---
  .npmrc                      |  1 +
- pnpm-workspace.yaml         |  2 ++
- src/main.ts                 |  2 ++
- src/switchboard/index.ts    | 69 +++++++++++++++++++++++++++++++++++++
+ pnpm-workspace.yaml         |  2 +
+ src/main.ts                 |  2 +
+ src/switchboard/index.ts    | 78 +++++++++++++++++++++++++++++++++++++
  src/switchboard/registry.ts |  9 +++++
- 5 files changed, 83 insertions(+)
+ 5 files changed, 92 insertions(+)
  create mode 100644 .npmrc
  create mode 100644 src/switchboard/index.ts
  create mode 100644 src/switchboard/registry.ts
@@ -52,24 +52,26 @@ index b907eeb..30e562e 100644
 +startSwitchboard()
 diff --git a/src/switchboard/index.ts b/src/switchboard/index.ts
 new file mode 100644
-index 0000000..3354313
+index 0000000..4cadc97
 --- /dev/null
 +++ b/src/switchboard/index.ts
-@@ -0,0 +1,69 @@
+@@ -0,0 +1,78 @@
 +// SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 +// SPDX-License-Identifier: GPL-3.0-only
-+// Hands Fluidd's own socket, notices, printer state and components to the switchboard core,
++// Hands Fluidd's own store, socket, notices, printer state and components to the switchboard core,
 +// and starts it once the Moonraker socket is ready, with the ui-plugins of the printer it talks to.
 +
 +import Vue from 'vue'
 +import { VCard, VCardText, VDivider, VSelect, VSubheader, VSwitch, VTextField } from 'vuetify/lib'
++import * as VuetifyComponents from 'vuetify/lib/components'
++import * as VuetifyDirectives from 'vuetify/lib/directives'
 +import store from '@/store'
 +import { SocketActions } from '@/api/socketActions'
 +import { EventBus } from '@/eventBus'
 +import { isMoonrakerNotFoundError } from '@/util/is-socket-error'
 +import CollapsableCard from '@/components/common/CollapsableCard.vue'
 +import AppSetting from '@/components/ui/AppSetting.vue'
-+import { createSwitchboard, isMissingFolderError } from '@bespok3d/switchboard'
++import { componentsByFileName, createSwitchboard, isMissingFolderError } from '@bespok3d/switchboard'
 +import { switchboardRegistry } from './registry'
 +
 +const INFO_TIMEOUT_MS = 2000
@@ -85,6 +87,8 @@ index 0000000..3354313
 +    requestToken
 +  },
 +  notify,
++  store,
++  socket: () => Vue.$socket,
 +  printerState: () => store.state.printer.printer,
 +  frames: { tile: CollapsableCard },
 +  parts: {
@@ -96,6 +100,11 @@ index 0000000..3354313
 +    subheader: VSubheader,
 +    card: VCard,
 +    cardText: VCardText
++  },
++  // Fluidd registers only the Vuetify parts it uses, so a ui-plugin gets the rest here.
++  globalParts: {
++    components: { ...VuetifyComponents, ...componentsByFileName(import.meta.glob('/src/components/**/*.vue')) },
++    directives: { ...VuetifyDirectives }
 +  }
 +})
 +

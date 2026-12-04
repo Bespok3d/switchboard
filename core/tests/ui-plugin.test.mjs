@@ -47,6 +47,7 @@ const UI_PLUGIN_PROBLEMS = [
   [{ id: 'cam', onMount: 'run' }, 'It has no onMount function.'],
   [{ id: 'cam', onMount: undefined, setup: 'run' }, 'It has no onMount function.'],
   [{ id: 'cam', onUnmount: 'later' }, 'Its onUnmount must be a function.'],
+  [{ id: 'cam', onError: 'log' }, 'Its onError must be a function.'],
   [{ id: 'cam', title: 7 }, 'Its title must be text.'],
   [{ id: 'cam', settings: [{ key: 'fps', label: 'FPS', type: 'number', default: '30' }] }, 'Its settings must be a list of { key, label, type, default } with unique keys.'],
   [{ id: 'cam', settings: [{ key: 'fps', label: 'FPS', type: 'number', default: 30 }, { key: 'fps', label: 'Again', type: 'number', default: 1 }] }, 'Its settings must be a list of { key, label, type, default } with unique keys.'],
@@ -140,20 +141,20 @@ test('every shared tile has a name in both UIs', () => {
   assert.throws(() => uiTileName('toString', 'fluidd'), /Unknown shared tile "toString"/)
 })
 
-test('only .mjs files of the folder listing are loaded, sorted by name, from the UI\'s Moonraker address', async () => {
+test('only .mjs files and shown folders of the folder listing are loaded, sorted by name, from the UI\'s Moonraker address', async () => {
   const askedPaths = []
   const connection = {
     listFolder: async function recordPath (path) {
       askedPaths.push(path)
-      return { dirs: [{ dirname: 'folder.mjs' }], files: [{ filename: 'b.mjs' }, { filename: 'notes.txt' }, { filename: 'a b.mjs' }] }
+      return { dirs: [{ dirname: 'folder.mjs' }, { dirname: '.trash' }], files: [{ filename: 'b.mjs' }, { filename: 'notes.txt' }, { filename: '._b.mjs' }, { filename: 'a b.mjs' }] }
     }
   }
   const fileNames = await listModuleFiles(connection)
   assert.deepEqual(askedPaths, [UI_PLUGIN_FOLDER])
-  assert.deepEqual(fileNames, ['a b.mjs', 'b.mjs'])
+  assert.deepEqual(fileNames, ['a b.mjs', 'b.mjs', 'folder.mjs/'], 'a shown folder is a folder ui-plugin, whatever its name')
 
   const reader = recordingReader(null)
-  await importModules(reader, PRINTER_URL, fileNames)
+  await importModules(reader, PRINTER_URL, ['a b.mjs', 'b.mjs'])
   assert.deepEqual(reader.fetchedUrls, [
     `${PRINTER_URL}/server/files/${UI_PLUGIN_FOLDER}/a%20b.mjs`,
     `${PRINTER_URL}/server/files/${UI_PLUGIN_FOLDER}/b.mjs`

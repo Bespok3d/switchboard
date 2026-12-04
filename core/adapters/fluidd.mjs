@@ -6,6 +6,7 @@
 import { UI_PLUGIN_TILE_PREFIX, isUiPluginTileId } from '../tiles.mjs'
 import { withHiddenEntries } from '../layout.mjs'
 import { framedContent } from './frame.mjs'
+import { fluiddSpoolman } from './fluidd-spoolman.mjs'
 
 const TITLE_ACTIONS_SLOT = 'menu'
 
@@ -16,7 +17,8 @@ export const fluiddAdapter = Object.freeze({
   settingsSection,
   fieldProps: Object.freeze({ filled: true, dense: true, hideDetails: 'auto' }),
   switchClass: 'mt-0 mb-4',
-  dividerClass: ''
+  dividerClass: '',
+  spoolman: fluiddSpoolman
 })
 
 function tileComponentName (tileName) {
