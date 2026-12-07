@@ -1,21 +1,19 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 # SPDX-License-Identifier: GPL-3.0-only
-# This repo's own gate: it must pass from this repo's root, with no sibling repo cloned except
-# lib_bespok3d. It needs the network: each patch series is checked against a fresh clone of its tag.
+# This repo's own gate: it must pass from this repo's root, with no sibling repo cloned
+# (the shared tooling comes from npm). It needs the network: each patch series is checked against a fresh clone of its tag.
 # No -e: run_check must keep going after a failed check, so the summary lists every failure.
 set -uo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# The shared gate helpers and the detectors that enforce a workspace-wide rule live in one place.
-# See lib_bespok3d/tooling/README.md. This is the only line that knows where they are.
-B3D_TOOLING="${B3D_TOOLING:-$REPO_ROOT/lib_bespok3d/tooling}"
-# lib_bespok3d is a submodule. A clone made without it leaves an empty directory here, so say what
-# is actually wrong instead of letting every check below fail on a missing file.
+# The shared gate helpers and the detectors that enforce a workspace-wide rule come from the
+# @bespok3d/tooling dev dependency pinned in package.json. This is the only line that knows where they are.
+B3D_TOOLING="${B3D_TOOLING:-$(cd "$REPO_ROOT" && npx --no-install b3d-tooling-path 2> /dev/null)}"
 if [ ! -f "$B3D_TOOLING/gate-lib.sh" ]; then
-    echo "The shared gate helpers are missing: the lib_bespok3d submodule is not checked out." >&2
+    echo "The shared gate helpers are missing: @bespok3d/tooling is not installed." >&2
     echo "Run this once from the repo root, then try again:" >&2
-    echo "  git submodule sync --recursive && git submodule update --init --recursive" >&2
+    echo "  npm ci" >&2
     exit 1
 fi
 

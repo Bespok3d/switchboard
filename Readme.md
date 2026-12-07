@@ -136,10 +136,10 @@ scripts/build.sh mainsail   # result in dist/mainsail/
 ```
 
 The gate, `scripts/check.sh`, runs the core tests and checks each series still applies to a fresh
-clone of its release. It needs the network and the lib_bespok3d submodule:
+clone of its release. It needs the network and the shared gate helpers from npm:
 
 ```sh
-git submodule update --init
+npm ci
 scripts/check.sh
 ```
 

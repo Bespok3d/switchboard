@@ -23,5 +23,8 @@
   ],
   "publishConfig": {
     "access": "public"
+  },
+  "devDependencies": {
+    "@bespok3d/tooling": "0.1.1"
   }
 }

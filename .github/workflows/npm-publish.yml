@@ -21,14 +21,15 @@ jobs:
       id-token: write
       contents: read
     steps:
-      # The gate's shared helpers live in the lib_bespok3d submodule.
       - uses: actions/checkout@v7
-        with:
-          submodules: recursive
 
       - uses: actions/setup-node@v7
         with:
           node-version: '26'
+
+      # The gate's shared helpers come from the @bespok3d/tooling dev dependency.
+      - name: Install the shared gate helpers
+        run: npm ci
 
       - name: Run the gate
         run: bash scripts/check.sh
