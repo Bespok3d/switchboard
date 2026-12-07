@@ -1,11 +1,11 @@
 {
   "name": "@bespok3d/switchboard",
-  "version": "0.1.0-pre.10",
+  "version": "0.1.0-pre.11",
   "description": "One plugin system for Fluidd and Mainsail: the ui-plugin loader and its api, imported by the Switchboard patch series of each UI.",
   "license": "GPL-3.0-only",
   "repository": {
     "type": "git",
-    "url": "https://git.unlucio.com/unlucio/Bespok3d_witchboard.git"
+    "url": "git+https://github.com/Bespok3d/switchboard.git"
   },
   "type": "module",
   "main": "./core/index.mjs",

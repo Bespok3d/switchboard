@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-pre.11
+
+- Switchboard's code now lives in the Bespok3d org on GitHub, and its npm page links there.
+
 ## 0.1.0-pre.10
 
 - Switchboard is now on npm, as `@bespok3d/switchboard`. It was on the gitea registry before.
