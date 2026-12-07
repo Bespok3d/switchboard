@@ -15,6 +15,13 @@
   with `./<file name>.mjs`. A host may pass `moduleUrls`.
 - A ui-plugin now gets Spoolman as the UI knows it, in `api.spoolman`, and the UI's own spool
   dialog for an AFC lane, in `api.laneSpoolDialog`, and for a tool, in `api.toolSpoolDialog`.
+- A ui-plugin can now add a page with `api.addPage`. The left menu lists it under the UI's own
+  pages, and it is drawn at `/ui-plugins/<path>`. `template/hello-page/` shows how.
+- Fluidd and Mainsail now hide their AFC panel when Klipper's AFC object sets `hide_afc_panel`.
+  Spools and Tools sets it, so its lanes are not shown twice. A real AFC does not, so nothing
+  changes for it.
+- On a Snapmaker printer, the AFC print screen of Fluidd and Mainsail now lists the print's tools
+  to map. It listed none, because Snapmaker's Moonraker gives the weight per tool another name.
 - A host must now pass `store`, a `socket` function and a Vue with `component` and `directive`.
   `globalParts` and `componentsByFileName` are new.
 

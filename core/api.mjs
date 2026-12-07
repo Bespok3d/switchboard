@@ -4,6 +4,7 @@
 // adapter turns each call into what the UI in front of the user needs.
 
 import { isComponent, registerPatcher, registerTile } from './tiles.mjs'
+import { registerPage } from './pages.mjs'
 import { uiTileName } from './tile-map.mjs'
 import { SETTING_KEY, isKebabName } from './ui-plugin.mjs'
 import { setUiPluginConfig } from './settings-changes.mjs'
@@ -19,6 +20,7 @@ export function createUiPluginApi (board, uiPlugin) {
     socket: board.host.socket(),
     addTile: tile => addTile(board, uiPlugin, tile),
     patchTile: (sharedName, patcher) => patchTile(board, uiPlugin, sharedName, patcher),
+    addPage: page => addPage(board, uiPlugin, page),
     get printer () { return board.host.printerState() },
     get moonrakerUrl () { return hasStopped(board, uiPlugin) ? null : board.state.printerUrl },
     moonrakerFetch: (path, request) => moonrakerFetch(board, uiPlugin, path, request),
@@ -112,6 +114,18 @@ function addTile (board, uiPlugin, tile) {
     component: adapter.frameTile({
       frame: board.host.frames.tile, componentName, title: tile.title, content: tile.component, titleActions: tile.titleActions
     })
+  })
+}
+
+function addPage (board, uiPlugin, page) {
+  refuseWhenStopped(board, uiPlugin)
+  if (!isKebabName(page?.name)) throw new Error('addPage needs a name of lower-case words joined by dashes.')
+  if (!isKebabName(page.path)) throw new Error(`addPage "${page.name}" needs a path of lower-case words joined by dashes.`)
+  if (typeof page.title !== 'string') throw new Error(`addPage "${page.name}" needs a title.`)
+  if (typeof page.icon !== 'string') throw new Error(`addPage "${page.name}" needs an icon.`)
+  if (!isComponent(page.component)) throw new Error(`addPage "${page.name}" needs a component.`)
+  registerPage(board.registry, {
+    uiPluginId: uiPlugin.id, name: page.name, path: page.path, title: page.title, icon: page.icon, component: page.component
   })
 }
 

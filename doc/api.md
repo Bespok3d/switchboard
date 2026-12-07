@@ -12,6 +12,7 @@ loaded is in [ui-plugins.md](ui-plugins.md).
 | `socket`                                        | The UI's own Moonraker socket                                        |
 | `addTile({ name, title, component })`           | Adds a dashboard tile in the UI's own frame                          |
 | `patchTile(sharedName, patch)`                  | Changes one of the UI's own tiles                                    |
+| `addPage({ name, path, title, icon, component })` | Adds a page with an entry in the UI's left menu                    |
 | `printer`                                       | Every Klipper object the UI keeps, by name                           |
 | `moonrakerUrl`                                  | The address the UI reaches the printer's Moonraker at                |
 | `moonrakerFetch(path, request)`                 | `fetch` of a Moonraker path, with the UI's own login                 |
@@ -84,6 +85,36 @@ It throws:
 - `addTile "<name>" needs a component.`
 - `addTile "<name>" needs titleActions to be a component.`
 - `The tile "<name>" is already added by the UI plugin <id>.`
+
+## addPage({ name, path, title, icon, component })
+
+Adds a page. The UI lists it in its left menu, under its own pages, and draws it at
+`/ui-plugins/<path>`.
+
+- `name`: lower-case words joined by dashes. A page name can be added only once on the page.
+  Mainsail saves where the user puts the menu entry under this name.
+- `path`: lower-case words joined by dashes. The page's address is `/ui-plugins/<path>`.
+- `title`: text, shown in the menu.
+- `icon`: an SVG path on a 24 by 24 grid, like the `@mdi/js` icons the UIs use, for example
+  `'M6 2h9l5 5v15H6Z'`.
+- `component`: a Vue 2 component, drawn as the whole page.
+
+| UI       | The menu entry                                                                              |
+| -------- | ------------------------------------------------------------------------------------------- |
+| Fluidd   | After Settings. The user cannot move it                                                     |
+| Mainsail | After Machine. The user can hide or move it in Interface Settings > Navigation              |
+
+When the UI plugin leaves the page, its entry leaves the menu and its address shows an empty page.
+When it is back, both are back.
+
+It throws:
+
+- `addPage needs a name of lower-case words joined by dashes.`
+- `addPage "<name>" needs a path of lower-case words joined by dashes.`
+- `addPage "<name>" needs a title.`
+- `addPage "<name>" needs an icon.`
+- `addPage "<name>" needs a component.`
+- `The page "<name>" at "<path>" is already added by the UI plugin <id>.`
 
 ## patchTile(sharedName, patch)
 
@@ -268,7 +299,7 @@ started with them in `onUnmount`.
 
 | Call                                      | After a stop                                                  |
 | ----------------------------------------- | ------------------------------------------------------------- |
-| `addTile`, `patchTile`                    | Throws `The UI plugin <id> has stopped.`                      |
+| `addTile`, `patchTile`, `addPage`         | Throws `The UI plugin <id> has stopped.`                      |
 | `moonrakerFetch`, `gcode`, `settings.set` | Rejects with `The UI plugin <id> has stopped.`                |
 | `spoolman.refresh`                        | Rejects with `The UI plugin <id> has stopped.`                |
 | `notify`                                  | Does nothing                                                  |

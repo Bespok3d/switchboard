@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lucio <unlucio@gmail.com>
+Date: Fri, 4 Dec 2026 02:00:00 +0100
+Subject: [PATCH] feat(switchboard): hide the AFC panel when the AFC object asks
+
+A plugin that gives Klipper an AFC object only to feed the print screen (Spools and Tools) sets hide_afc_panel on it, so the dashboard does not show its lanes twice. A real AFC never sends that field, so nothing changes for it.
+---
+
+diff --git a/src/views/Dashboard.vue b/src/views/Dashboard.vue
+--- a/src/views/Dashboard.vue
++++ b/src/views/Dashboard.vue
+@@ -56,7 +56,7 @@
+ import BeaconCard from '@/components/widgets/beacon/BeaconCard.vue'
+ import AfcCard from '@/components/widgets/afc/AfcCard.vue'
+ import type Sortable from 'sortablejs'
+-import { containersToSave, dashboardContainers, registeredTileIds, resolveTile } from '@bespok3d/switchboard'
++import { containersToSave, dashboardContainers, registeredTileIds, resolveTile, showsAfcPanel } from '@bespok3d/switchboard'
+ import { switchboardRegistry } from '@/switchboard/registry'
+ 
+ @Component({
+@@ -255,6 +255,7 @@
+     if (item.id === 'sensors-card' && !this.hasSensors) return true
+     if (item.id === 'temperature-card' && !this.hasHeatersOrTemperatureSensors) return true
+     if (item.id === 'afc-card' && !this.supportsAfc) return true
++    if (item.id === 'afc-card' && !showsAfcPanel(this.$typedState.printer.printer.AFC)) return true
+ 
+     // Otherwise return the opposite of whatever the enabled state is.
+     return !item.enabled
+-- 
+2.54.0 (Apple Git-157)
+

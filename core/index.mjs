@@ -14,8 +14,11 @@ export { sharedTileNames } from './tile-map.mjs'
 export { fluiddAdapter, containersToSave, dashboardContainers } from './adapters/fluidd.mjs'
 export { mainsailAdapter, panelTitle, panelsToSave, possiblePanelNames } from './adapters/mainsail.mjs'
 export { uncachedListParams, uncachedObjects } from './uncached-request.mjs'
+export { withFilamentWeights } from './filament-weights.mjs'
 export { isMissingFolderError } from './loader.mjs'
 export { componentsByFileName } from './global-parts.mjs'
+export { showsAfcPanel } from './afc-panel.mjs'
+export { PAGE_ROUTE_NAME, PAGE_ROUTE_PATH, createPageView, pageAddress, registeredPages } from './pages.mjs'
 
 export function createSwitchboard (host) {
   registerGlobalParts(host.vue, host.globalParts)

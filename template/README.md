@@ -1,7 +1,8 @@
 # Template: a first UI plugin
 
 `hello-ui/` is a whole Bespok3d plugin that adds one UI plugin to Fluidd and Mainsail. Copy it to
-start your own. How UI plugins work is in [../doc/ui-plugins.md](../doc/ui-plugins.md), and every
+start your own. `hello-page/` is the same plugin, but its UI plugin adds a page to the left menu
+instead of a tile: copy it when you want a page. How UI plugins work is in [../doc/ui-plugins.md](../doc/ui-plugins.md), and every
 `api` call is in [../doc/api.md](../doc/api.md).
 
 | File                                   | What it is                                               |
@@ -75,5 +76,5 @@ There is no capability to put in `requires` for UI plugins. The printer's adapte
 install fails. `klipper-generic` is the only capability the template needs: it asks for no heater
 or other part.
 
-`core/tests/template.test.mjs` runs this template in both UIs on every gate, so it stays correct
-as Switchboard changes.
+`core/tests/template.test.mjs` and `core/tests/template-page.test.mjs` run these templates in both
+UIs on every gate, so they stay correct as Switchboard changes.

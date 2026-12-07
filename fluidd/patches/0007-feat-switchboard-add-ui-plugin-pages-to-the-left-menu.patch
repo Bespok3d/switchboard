@@ -1,0 +1,119 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lucio <unlucio@gmail.com>
+Date: Fri, 4 Dec 2026 02:00:00 +0100
+Subject: [PATCH] feat(switchboard): add ui-plugin pages to the left menu
+
+A ui-plugin adds a page with api.addPage. Every page is drawn at /ui-plugins/<path> by one route, and the left menu lists each page under the UI's own pages. A page leaves the menu when its ui-plugin leaves the page.
+---
+
+diff --git a/src/components/layout/AppNavDrawer.vue b/src/components/layout/AppNavDrawer.vue
+--- a/src/components/layout/AppNavDrawer.vue
++++ b/src/components/layout/AppNavDrawer.vue
+@@ -111,6 +111,16 @@
+           >
+             {{ $t('app.general.title.settings') }}
+           </app-nav-item>
++
++          <app-nav-item
++            v-for="page in switchboardPages"
++            :key="page.path"
++            :icon="page.icon"
++            :to="pageRouteName"
++            :params="{ pagePath: page.path }"
++          >
++            {{ page.title }}
++          </app-nav-item>
+         </div>
+ 
+         <template
+@@ -151,6 +161,8 @@
+ 
+ import StateMixin from '@/mixins/state'
+ import BrowserMixin from '@/mixins/browser'
++import { switchboardPages } from '@/switchboard/page'
++import { PAGE_ROUTE_NAME } from '@bespok3d/switchboard'
+ 
+ @Component({})
+ export default class AppNavDrawer extends Mixins(StateMixin, BrowserMixin) {
+@@ -177,6 +189,14 @@
+     return this.hasSubNavigation && this.socketReady
+   }
+ 
++  get switchboardPages () {
++    return switchboardPages()
++  }
++
++  get pageRouteName () {
++    return PAGE_ROUTE_NAME
++  }
++
+   get canEditLayout () {
+     return this.$route.meta?.dashboard ?? false
+   }
+diff --git a/src/components/ui/AppNavItem.vue b/src/components/ui/AppNavItem.vue
+--- a/src/components/ui/AppNavItem.vue
++++ b/src/components/ui/AppNavItem.vue
+@@ -5,7 +5,7 @@
+   >
+     <template #activator="{ attrs, on }">
+       <v-list-item
+-        :to="{ name: to }"
++        :to="{ name: to, params }"
+         :exact="exact"
+         link
+         color="secondary"
+@@ -54,6 +54,9 @@
+   @Prop({ type: String })
+   readonly icon?: string
+ 
++  @Prop({ type: Object })
++  readonly params?: Record<string, string>
++
+   get accelerator (): string | undefined {
+     return isKeyOf(this.to, Globals.KEYBOARD_SHORTCUTS)
+       ? Globals.KEYBOARD_SHORTCUTS[this.to]
+diff --git a/src/router/index.ts b/src/router/index.ts
+--- a/src/router/index.ts
++++ b/src/router/index.ts
+@@ -1,6 +1,8 @@
+ import Vue from 'vue'
+ import VueRouter, { type RouteConfig } from 'vue-router'
+ import store from '@/store'
++import { SwitchboardPage } from '@/switchboard/page'
++import { PAGE_ROUTE_NAME, PAGE_ROUTE_PATH } from '@bespok3d/switchboard'
+ 
+ Vue.use(VueRouter)
+ 
+@@ -120,6 +122,12 @@
+     component: () => import('@/views/Icons.vue')
+   },
+   {
++    path: PAGE_ROUTE_PATH,
++    name: PAGE_ROUTE_NAME,
++    component: SwitchboardPage,
++    ...defaultRouteConfig
++  },
++  {
+     path: '*',
+     name: 'not_found',
+     component: () => import('@/views/NotFound.vue')
+diff --git a/src/switchboard/page.ts b/src/switchboard/page.ts
+new file mode 100644
+--- /dev/null
++++ b/src/switchboard/page.ts
+@@ -0,0 +1,12 @@
++// SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
++// SPDX-License-Identifier: GPL-3.0-only
++// The view of the one route every ui-plugin page is drawn at, and the pages the left menu lists.
++
++import { createPageView, registeredPages } from '@bespok3d/switchboard'
++import { switchboardRegistry } from './registry'
++
++export const SwitchboardPage = createPageView(switchboardRegistry)
++
++export function switchboardPages () {
++  return registeredPages(switchboardRegistry)
++}
+-- 
+2.54.0 (Apple Git-157)
+

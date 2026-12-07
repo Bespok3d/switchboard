@@ -1,0 +1,45 @@
+{
+  "name": "hello-page",
+  "title": "Hello page",
+  "version": "0.1.0-pre",
+  "author": "Your name",
+  "min_daemon_version": "0.16.0",
+  "description": "A Hello page in the left menu of Fluidd and Mainsail that shows what the printer is doing.",
+  "tagline": "A first ui-plugin page to copy.",
+  "category": "ui",
+  "channel": "experiment",
+  "printer_specific": false,
+  "source": "https://example.com/your-repo",
+  "homepage": "https://example.com/your-repo",
+  "changelog": "doc/CHANGELOG.md",
+  "published_at": "2026-12-01",
+  "updated_at": "2026-12-01",
+  "publisher": "PLACEHOLDER",
+  "provides": [],
+  "require": [
+    {
+      "service": "switchboard",
+      "cardinality": "many"
+    }
+  ],
+  "conflicts": [],
+  "requires": {
+    "capabilities": [
+      "klipper-generic"
+    ]
+  },
+  "permissions": [
+    "ui-module"
+  ],
+  "install": {
+    "place": [
+      {
+        "class": "ui-module",
+        "src": "files/ui-modules/hello-page.mjs",
+        "name": "hello-page.mjs"
+      }
+    ]
+  },
+  "conflict_resolutions": [],
+  "files": []
+}

@@ -1,0 +1,58 @@
+From ebc42b1cd610b369d213ca13f78ca86377d88e66 Mon Sep 17 00:00:00 2001
+From: Lucio <unlucio@gmail.com>
+Date: Fri, 4 Dec 2026 09:36:09 +0100
+Subject: [PATCH] fix(switchboard): give the AFC print screen the tool weights
+ Snapmaker sends
+
+Snapmaker's Moonraker names a file's weight per tool filament_weight, the AFC print screen reads
+filament_weights, so it listed no tool to map. The file metadata now gets filament_weights too.
+---
+ src/store/files/actions.ts  | 3 ++-
+ src/store/socket/actions.ts | 3 ++-
+ 2 files changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/src/store/files/actions.ts b/src/store/files/actions.ts
+index 2dc9a2c..ee919fe 100644
+--- a/src/store/files/actions.ts
++++ b/src/store/files/actions.ts
+@@ -12,6 +12,7 @@ import i18n from '@/plugins/i18n'
+ import { hiddenDirectories, validGcodeExtensions } from '@/store/variables'
+ import axios, { AxiosProgressEvent, AxiosResponse } from 'axios'
+ import { BatchMessage } from '@/plugins/webSocketClient'
++import { withFilamentWeights } from '@bespok3d/switchboard'
+ 
+ export const actions: ActionTree<FileState, RootState> = {
+     reset({ commit }) {
+@@ -191,7 +192,7 @@ export const actions: ActionTree<FileState, RootState> = {
+             commit('printer/setData', { current_file: payload }, { root: true })
+         }
+ 
+-        commit('setMetadata', payload)
++        commit('setMetadata', withFilamentWeights(payload))
+     },
+ 
+     getMetadataCurrentFile({ commit }, payload) {
+diff --git a/src/store/socket/actions.ts b/src/store/socket/actions.ts
+index 24263cd..abbc451 100644
+--- a/src/store/socket/actions.ts
++++ b/src/store/socket/actions.ts
+@@ -2,6 +2,7 @@ import Vue from 'vue'
+ import { ActionTree } from 'vuex'
+ import { SocketState } from '@/store/socket/types'
+ import { RootState } from '@/store/types'
++import { withFilamentWeights } from '@bespok3d/switchboard'
+ 
+ export const actions: ActionTree<SocketState, RootState> = {
+     reset({ commit }) {
+@@ -84,7 +85,7 @@ export const actions: ActionTree<SocketState, RootState> = {
+                 break
+ 
+             case 'notify_metadata_update':
+-                commit('files/setMetadata', payload.params[0], { root: true })
++                commit('files/setMetadata', withFilamentWeights(payload.params[0]), { root: true })
+                 break
+ 
+             case 'notify_power_changed':
+-- 
+2.54.0 (Apple Git-157)
+

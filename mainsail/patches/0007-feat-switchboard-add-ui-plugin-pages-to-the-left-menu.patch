@@ -1,0 +1,108 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lucio <unlucio@gmail.com>
+Date: Fri, 4 Dec 2026 02:00:00 +0100
+Subject: [PATCH] feat(switchboard): add ui-plugin pages to the left menu
+
+A ui-plugin adds a page with api.addPage. Every page is drawn at /ui-plugins/<path> by one route, and the left menu lists each page under the UI's own pages. A page leaves the menu when its ui-plugin leaves the page.
+---
+
+diff --git a/src/components/mixins/navigation.ts b/src/components/mixins/navigation.ts
+--- a/src/components/mixins/navigation.ts
++++ b/src/components/mixins/navigation.ts
+@@ -5,7 +5,13 @@
+ import BaseMixin from '@/components/mixins/base'
+ import { PrinterStateKlipperConfig } from '@/store/printer/types'
+ import { GuiNavigationStateEntry } from '@/store/gui/navigation/types'
++import { switchboardPages } from '@/switchboard/page'
++import { pageAddress } from '@bespok3d/switchboard'
++import type { SwitchboardPageEntry } from '@bespok3d/switchboard'
+ 
++// After Machine, the last of Mainsail's own pages.
++const SWITCHBOARD_PAGE_POSITION = 100
++
+ export interface NaviPoint {
+     type: 'link' | 'route'
+     title: string
+@@ -62,6 +68,8 @@
+                 } as NaviPoint)
+             })
+ 
++        switchboardPages().forEach((page) => points.push(this.switchboardPageNaviPoint(page)))
++
+         if (this.customNaviLinks.length) {
+             this.customNaviLinks.forEach((element) => {
+                 const [position, visible] = this.getUiSettings({
+@@ -163,6 +171,26 @@
+         return true
+     }
+ 
++    // Saved under the page's name, so the user can hide and move it in the navigation settings.
++    switchboardPageNaviPoint(page: SwitchboardPageEntry): NaviPoint {
++        const [position, visible] = this.getUiSettings({
++            type: 'route',
++            title: page.name,
++            visible: true,
++            position: SWITCHBOARD_PAGE_POSITION,
++        })
++
++        return {
++            type: 'route',
++            title: page.title,
++            orgTitle: page.name,
++            icon: page.icon,
++            to: pageAddress(page),
++            position,
++            visible,
++        }
++    }
++
+     getUiSettings(entry: GuiNavigationStateEntry): [number, boolean] {
+         const index = this.uiSettings.findIndex((point) => {
+             return point.title === entry.title && point.type === entry.type
+diff --git a/src/routes/index.ts b/src/routes/index.ts
+--- a/src/routes/index.ts
++++ b/src/routes/index.ts
+@@ -7,6 +7,8 @@
+ import Timelapse from '../pages/Timelapse.vue'
+ import Machine from '../pages/Machine.vue'
+ import { AsyncComponent, Component } from 'vue'
++import { SwitchboardPage } from '@/switchboard/page'
++import { PAGE_ROUTE_NAME, PAGE_ROUTE_PATH } from '@bespok3d/switchboard'
+ 
+ import {
+     mdiMonitorDashboard,
+@@ -135,6 +137,14 @@
+         path: '/settings/machine',
+         redirect: '/config',
+     },
++    {
++        name: PAGE_ROUTE_NAME,
++        title: null,
++        path: PAGE_ROUTE_PATH,
++        component: SwitchboardPage,
++        alwaysShow: true,
++        showInNavi: false,
++    },
+ ]
+ 
+ export default routes
+diff --git a/src/switchboard/page.ts b/src/switchboard/page.ts
+new file mode 100644
+--- /dev/null
++++ b/src/switchboard/page.ts
+@@ -0,0 +1,12 @@
++// SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
++// SPDX-License-Identifier: GPL-3.0-only
++// The view of the one route every ui-plugin page is drawn at, and the pages the left menu lists.
++
++import { createPageView, registeredPages } from '@bespok3d/switchboard'
++import { switchboardRegistry } from './registry'
++
++export const SwitchboardPage = createPageView(switchboardRegistry)
++
++export function switchboardPages() {
++    return registeredPages(switchboardRegistry)
++}
+-- 
+2.54.0 (Apple Git-157)
+

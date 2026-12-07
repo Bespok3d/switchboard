@@ -44,6 +44,17 @@ export interface TileRegistry {
   readonly adapter: UiAdapter
 }
 
+/** A page a ui-plugin added with `api.addPage`, as the UI's menu and page view read it. */
+export interface SwitchboardPageEntry {
+  readonly uiPluginId: string
+  readonly name: string
+  readonly path: string
+  readonly title: string
+  /** The icon's SVG path, on a 24 by 24 grid like the @mdi/js icons. */
+  readonly icon: string
+  readonly component: unknown
+}
+
 export interface LayoutEntry {
   id: string
   enabled: boolean
@@ -129,3 +140,17 @@ export function isMissingFolderError (error: unknown): boolean
 export function componentsByFileName<Component> (componentsByPath: Record<string, Component>): Record<string, Component>
 export function uncachedObjects<Objects extends Record<string, string[] | null>> (objects: Objects): Objects & Record<string, string[] | null>
 export function uncachedListParams (): Record<string, null>
+/** Adds `filament_weights` from Snapmaker's `filament_weight` when the file metadata has only the latter. */
+export function withFilamentWeights<FileMetadata extends object> (fileMetadata: FileMetadata): FileMetadata & { filament_weights?: number[] }
+/** False when the printer has no AFC object, or its AFC object sets `hide_afc_panel`. */
+export function showsAfcPanel (afcStatus: unknown): boolean
+/** The name of the one route every ui-plugin page is drawn at. */
+export const PAGE_ROUTE_NAME: 'switchboard-page'
+/** The path of that route: the page's own path fills `:pagePath`. */
+export const PAGE_ROUTE_PATH: '/ui-plugins/:pagePath'
+/** The view that route draws: the page whose path is in the address, or nothing while no ui-plugin added it. */
+export function createPageView (registry: TileRegistry): object
+/** The address a page's menu entry opens. */
+export function pageAddress (page: SwitchboardPageEntry): string
+/** The pages ui-plugins added, in the order they were added. Reactive: a menu that reads it follows it. */
+export function registeredPages (registry: TileRegistry): readonly SwitchboardPageEntry[]

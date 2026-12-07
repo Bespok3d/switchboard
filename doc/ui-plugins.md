@@ -136,11 +136,12 @@ another printer, the new printer's UI plugins mount once the leaving ones are do
 
 ## When it fails
 
-A UI plugin fails when its `onMount` throws or rejects, for example when an `addTile` in it throws,
-or when one of its patches throws or returns no component. Then:
+A UI plugin fails when its `onMount` throws or rejects, for example when an `addTile` or `addPage`
+in it throws, or when one of its patches throws or returns no component. Then:
 
 - the user sees a notice: `<title> stopped: <the error>`;
 - its tiles are removed, and a patched tile goes back to the UI's own;
+- its pages leave the left menu, and their address shows an empty page;
 - its `onError` runs with the error, then it leaves the page as above;
 - the other UI plugins keep running.
 
@@ -201,8 +202,8 @@ This UI has Switchboard Y." and does not run it.
 
 Set it to the Switchboard version that first had everything your UI plugin uses. Every call in
 [api.md](api.md) and every rule here is in `'0.1.0-pre.7'`, except `titleActions` in `addTile`,
-which is in `'0.1.0-pre.8'`, and `api.ui`, `api.store`, `api.socket`, `onError` and a folder UI
-plugin, which are in `'0.1.0-pre.10'`. When a later Switchboard adds something you use, its entry in
+which is in `'0.1.0-pre.8'`, and `api.ui`, `api.store`, `api.socket`, `onError`, `addPage` and a
+folder UI plugin, which are in `'0.1.0-pre.10'`. When a later Switchboard adds something you use, its entry in
 [../CHANGELOG.md](../CHANGELOG.md) names it: use that version.
 
 ## How it looks

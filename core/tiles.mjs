@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2026 unlucio and the Bespok3d contributors
 // SPDX-License-Identifier: GPL-3.0-only
-// The tile registry: the tiles ui-plugins add and the patches they lay over the UI's own tiles. The
+// The tile registry: the tiles and pages ui-plugins add and the patches they lay over the UI's own tiles. The
 // dashboard asks it which component to draw for a tile name, so it holds the only reactive state
 // the UI and the ui-plugins share.
 
@@ -13,7 +13,7 @@ export function isUiPluginTileId (tileId) {
 export function createTileRegistry (vue, adapter) {
   return Object.freeze({
     adapter,
-    state: vue.observable({ tiles: [], patchers: [] }),
+    state: vue.observable({ tiles: [], patchers: [], pages: [] }),
     patchedByName: new Map()
   })
 }
@@ -34,12 +34,14 @@ export function registerPatcher (registry, patcherEntry) {
 export function dropUiPlugin (registry, uiPluginId) {
   registry.state.tiles = registry.state.tiles.filter(entry => entry.uiPluginId !== uiPluginId)
   registry.state.patchers = registry.state.patchers.filter(entry => entry.uiPluginId !== uiPluginId)
+  registry.state.pages = registry.state.pages.filter(entry => entry.uiPluginId !== uiPluginId)
 }
 
 // A printer switch takes every ui-plugin off the page, with the patched copies of the UI's own tiles.
 export function dropAllUiPlugins (registry) {
   registry.state.tiles = []
   registry.state.patchers = []
+  registry.state.pages = []
   registry.patchedByName.clear()
 }
 

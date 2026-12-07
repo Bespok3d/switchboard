@@ -1,0 +1,39 @@
+From 50502ff01435fddf8a7e3aa44f4add335815901a Mon Sep 17 00:00:00 2001
+From: Lucio <unlucio@gmail.com>
+Date: Fri, 4 Dec 2026 09:36:09 +0100
+Subject: [PATCH] fix(switchboard): give the AFC print screen the tool weights
+ Snapmaker sends
+
+Snapmaker's Moonraker names a file's weight per tool filament_weight, the AFC print screen reads
+filament_weights, so it listed no tool to map. The file metadata now gets filament_weights too.
+---
+ src/store/files/getters.ts | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/src/store/files/getters.ts b/src/store/files/getters.ts
+index 872233e..d30d9c7 100644
+--- a/src/store/files/getters.ts
++++ b/src/store/files/getters.ts
+@@ -4,6 +4,7 @@ import type { AppDirectory, AppDiskUsage, AppFile, AppFileMeta, AppFileWithMeta,
+ import type { RootState } from '../types'
+ import type { HistoryItem } from '../history/types'
+ import { SupportedImageFormats, SupportedMarkdownFormats, SupportedVideoFormats } from '@/globals'
++import { withFilamentWeights } from '@bespok3d/switchboard'
+ 
+ const toAppFileMetaWithHistory = (file: Moonraker.Files.File | Moonraker.Files.FileWithMeta, rootGetters: any) => {
+   const metadata: Partial<AppFileMeta> & Pick<AppFileWithMeta, 'history'> = {}
+@@ -22,6 +23,11 @@ const toAppFileMetaWithHistory = (file: Moonraker.Files.File | Moonraker.Files.F
+     metadata.filament_type = Vue.$filters.getStringArray(file.filament_type)
+   }
+ 
++  const filamentWeights = withFilamentWeights(file).filament_weights
++  if (filamentWeights) {
++    metadata.filament_weights = filamentWeights
++  }
++
+   return metadata
+ }
+ 
+-- 
+2.54.0 (Apple Git-157)
+

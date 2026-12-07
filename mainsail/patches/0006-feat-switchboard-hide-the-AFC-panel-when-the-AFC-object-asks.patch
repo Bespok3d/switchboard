@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lucio <unlucio@gmail.com>
+Date: Fri, 4 Dec 2026 02:00:00 +0100
+Subject: [PATCH] feat(switchboard): hide the AFC panel when the AFC object asks
+
+A plugin that gives Klipper an AFC object only to feed the print screen (Spools and Tools) sets hide_afc_panel on it, so the dashboard does not show its lanes twice. A real AFC never sends that field, so nothing changes for it.
+---
+
+diff --git a/src/store/gui/getters.ts b/src/store/gui/getters.ts
+--- a/src/store/gui/getters.ts
++++ b/src/store/gui/getters.ts
+@@ -3,7 +3,7 @@
+ import { GuiMacrosStateMacrogroup } from '@/store/gui/macros/types'
+ import { allDashboardPanels, defaultTheme, themes } from '@/store/variables'
+ import { RootState, Theme } from '@/store/types'
+-import { possiblePanelNames } from '@bespok3d/switchboard'
++import { possiblePanelNames, showsAfcPanel } from '@bespok3d/switchboard'
+ import { switchboardRegistry } from '@/switchboard/registry'
+ 
+ export const getters: GetterTree<GuiState, RootState> = {
+@@ -94,6 +94,11 @@
+             allPanels = allPanels.filter((name) => name !== 'afc')
+         }
+ 
++        // remove afc panel, if the AFC object asks for it (an AFC object that only feeds the print screen)
++        if (!showsAfcPanel(rootState.printer?.AFC)) {
++            allPanels = allPanels.filter((name) => name !== 'afc')
++        }
++
+         // remove mmu panel, if no Happy Hare exists in Klipper
+         if (!rootState.printer?.mmu) {
+             allPanels = allPanels.filter((name) => name !== 'mmu')
+-- 
+2.54.0 (Apple Git-157)
+
