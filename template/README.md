@@ -60,7 +60,8 @@ Keep these lines of `manifest.json` as they are:
 A UI plugin file alone can be tried on a printer first: see Try it on a printer in
 [../doc/ui-plugins.md](../doc/ui-plugins.md).
 
-The whole plugin is built and installed like any Bespok3d plugin, with b3-builder:
+The whole plugin is built and installed like any Bespok3d plugin, with the `b3-builder` command
+(`npm install -g @bespok3d/builder`):
 
 - [local-testing.md](https://github.com/Bespok3d/b3-builder/blob/dev/doc/local-testing.md): build
   the `.b3` and drag it onto the Bespok3d app window to install it on a printer.

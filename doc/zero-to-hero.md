@@ -86,7 +86,8 @@ On a printer whose Fluidd or Mainsail carries Switchboard:
 
 ## 6. Build and install it
 
-Build the whole plugin with b3-builder and drag the `.b3` onto the Bespok3d app window. See
+Build the whole plugin with the `b3-builder` command (`npm install -g @bespok3d/builder`) and drag the
+`.b3` onto the Bespok3d app window. See
 [local-testing.md](https://github.com/Bespok3d/b3-builder/blob/dev/doc/local-testing.md) and
 [plugin-zero-to-hero.md](https://github.com/Bespok3d/b3-builder/blob/dev/doc/plugin-zero-to-hero.md).
 
