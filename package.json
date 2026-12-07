@@ -22,6 +22,6 @@
     "!core/tests/"
   ],
   "publishConfig": {
-    "registry": "https://git.unlucio.com/api/packages/unlucio/npm/"
+    "access": "public"
   }
 }

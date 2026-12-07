@@ -2,6 +2,7 @@
 
 ## 0.1.0-pre.10
 
+- Switchboard is now on npm, as `@bespok3d/switchboard`. It was on the gitea registry before.
 - Fluidd and Mainsail now show their version tagged `-bespok3d`, like `v1.38.1-bespok3d`, so a
   Switchboard build is told apart from vanilla. Mainsail showed `v0.0.0` before.
 - The build now runs Fluidd's and Mainsail's own tests and checks, and stops if one fails.

@@ -5,23 +5,14 @@ Subject: [PATCH 1/4] feat(switchboard): load the ui-plugins once Moonraker is
  ready
 
 ---
- .npmrc                      |  1 +
  pnpm-workspace.yaml         |  2 +
  src/main.ts                 |  2 +
  src/switchboard/index.ts    | 78 +++++++++++++++++++++++++++++++++++++
  src/switchboard/registry.ts |  9 +++++
- 5 files changed, 92 insertions(+)
- create mode 100644 .npmrc
+ 4 files changed, 91 insertions(+)
  create mode 100644 src/switchboard/index.ts
  create mode 100644 src/switchboard/registry.ts
 
-diff --git a/.npmrc b/.npmrc
-new file mode 100644
-index 0000000..d7326dd
---- /dev/null
-+++ b/.npmrc
-@@ -0,0 +1 @@
-+@bespok3d:registry=https://git.unlucio.com/api/packages/unlucio/npm/
 diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
 index 364d6da..6b9fa13 100644
 --- a/pnpm-workspace.yaml

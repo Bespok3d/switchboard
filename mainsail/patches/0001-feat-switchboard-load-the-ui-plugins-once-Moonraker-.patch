@@ -5,7 +5,6 @@ Subject: [PATCH 1/4] feat(switchboard): load the ui-plugins once Moonraker is
  connected
 
 ---
- .npmrc                                |  1 +
  src/main.ts                           |  6 +-
  src/switchboard/index.ts              | 82 +++++++++++++++++++++++++++
  src/switchboard/registry.ts           |  9 +++
@@ -13,20 +12,12 @@ Subject: [PATCH 1/4] feat(switchboard): load the ui-plugins once Moonraker is
  src/types/moonraker/FileManagerRPC.ts | 28 +++++++++
  src/types/moonraker/PrinterRPC.ts     |  9 +++
  src/types/moonraker/index.ts          |  4 +-
- 8 files changed, 182 insertions(+), 3 deletions(-)
- create mode 100644 .npmrc
+ 7 files changed, 181 insertions(+), 3 deletions(-)
  create mode 100644 src/switchboard/index.ts
  create mode 100644 src/switchboard/registry.ts
  create mode 100644 src/types/moonraker/DatabaseRPC.ts
  create mode 100644 src/types/moonraker/FileManagerRPC.ts
 
-diff --git a/.npmrc b/.npmrc
-new file mode 100644
-index 0000000..d7326dd
---- /dev/null
-+++ b/.npmrc
-@@ -0,0 +1 @@
-+@bespok3d:registry=https://git.unlucio.com/api/packages/unlucio/npm/
 diff --git a/src/main.ts b/src/main.ts
 index afe3dbc..54f3bde 100644
 --- a/src/main.ts

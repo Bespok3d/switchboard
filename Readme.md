@@ -145,10 +145,9 @@ scripts/check.sh
 
 ## Use it from another repo
 
-Switchboard is the npm package `@bespok3d/switchboard`, published on the gitea npm registry. The
-patch series makes Fluidd and Mainsail import it and points the `@bespok3d` scope at gitea;
-`scripts/build.sh` adds it to the UI. A repo that ships a built UI runs this checkout's build
-script and copies `dist/<ui>/`:
+Switchboard is the npm package `@bespok3d/switchboard`, published on npm. The patch series makes
+Fluidd and Mainsail import it; `scripts/build.sh` adds it to the UI. A repo that ships a built UI
+runs this checkout's build script and copies `dist/<ui>/`:
 
 ```sh
 /path/to/switchboard/scripts/build.sh fluidd   # result in /path/to/switchboard/dist/fluidd/
