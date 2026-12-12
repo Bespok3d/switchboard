@@ -152,3 +152,8 @@ runs this checkout's build script and copies `dist/<ui>/`:
 ```sh
 /path/to/switchboard/scripts/build.sh fluidd   # result in /path/to/switchboard/dist/fluidd/
 ```
+
+## Questions and help
+
+Talk about Bespok3d on the [Bespok3d Discord](https://discord.gg/ErHMzNCHrE).
+Botspok3d is there: it knows all the docs, answers questions, helps sort issues and reports bugs.

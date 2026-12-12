@@ -103,3 +103,5 @@ Build the whole plugin with the `b3-builder` command (`npm install -g @bespok3d/
 | Sending G-code without checking the print         | Check `print_stats.state` first                                   |
 | No `minSwitchboardVersion`                        | It is required: the UI plugin is not loaded without it            |
 | Calling the api after the stop                    | Expect it to be refused, see After a stop in [api.md](api.md)     |
+
+Stuck? Ask on the [Bespok3d Discord](https://discord.gg/ErHMzNCHrE). Botspok3d there knows all the docs and answers questions.

@@ -10,3 +10,5 @@ Everything an author needs to write a UI plugin for Fluidd and Mainsail.
 | [../template/](../template/README.md)       | Copy a whole UI plugin that runs, ready to make your own           |
 | [../Readme.md](../Readme.md)                | See what Switchboard is, how it is built and gated                 |
 | [../CHANGELOG.md](../CHANGELOG.md)          | Find the Switchboard version that first had a call you use         |
+
+Stuck? Ask on the [Bespok3d Discord](https://discord.gg/ErHMzNCHrE). Botspok3d there knows all the docs and answers questions.
