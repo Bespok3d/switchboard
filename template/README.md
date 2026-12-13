@@ -34,7 +34,7 @@ The manifest holds placeholders. Put yours in:
 | `author`                          | `Your name`                     | Your name                                                        |
 | `source`, `homepage`              | `https://example.com/your-repo` | Your repo's address                                              |
 | `published_at`, `updated_at`      | A date                          | The day you release it                                           |
-| `channel`                         | `experiment`                    | Keep it while you work: with a 0.x version it never auto-updates |
+| `channel`                         | `experiment`                    | Keep it while you work: with a 0.x version it never auto-updates. `experiment` can be published to Live. Choose Staging only when the plugin needs something Live does not support yet |
 | `publisher`                       | `PLACEHOLDER`                   | Leave it: a signed build fills it in                             |
 | `license` (not in the template)   | none                            | Optional: the full address of your license text                  |
 | `min_daemon_version`              | `0.16.0`                        | Keep it: the first daemon that checks UI plugin files            |
