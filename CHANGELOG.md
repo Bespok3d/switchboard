@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0-pre.12
+
+- Fluidd: uploading several files one after another now works in Safari. Every upload after the
+  first sent the first file again until the page was reloaded. This is the fix proposed upstream in
+  fluidd-core/fluidd#2155.
+
 ## 0.1.0-pre.11
 
 - Switchboard's code now lives in the Bespok3d org on GitHub, and its npm page links there.

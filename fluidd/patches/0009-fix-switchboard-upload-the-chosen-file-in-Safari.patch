@@ -1,0 +1,126 @@
+From f732c0a9ab4ccb14c5360269bc24ad46773e8403 Mon Sep 17 00:00:00 2001
+From: Mauricio Pessoa <mauricio.ufma@gmail.com>
+Date: Tue, 29 Dec 2026 22:36:20 +0100
+Subject: [PATCH] fix(switchboard): upload the chosen file in Safari
+
+Safari keeps returning the first selection in input.webkitEntries until the page is reloaded, so every later upload from the + menu sent the first file again. The upload now reads input.files, which is always right. Same fix as fluidd-core/fluidd#2155: drop this patch once the pinned Fluidd has it.
+---
+ .../widgets/filesystem/FileSystemAddMenu.vue  |  4 +-
+ src/util/__tests__/file-system-entry.spec.ts  | 69 +++++++++++++++++++
+ src/util/file-system-entry.ts                 |  8 +--
+ 3 files changed, 75 insertions(+), 6 deletions(-)
+ create mode 100644 src/util/__tests__/file-system-entry.spec.ts
+
+diff --git a/src/components/widgets/filesystem/FileSystemAddMenu.vue b/src/components/widgets/filesystem/FileSystemAddMenu.vue
+index f984aab..7059ba4 100644
+--- a/src/components/widgets/filesystem/FileSystemAddMenu.vue
++++ b/src/components/widgets/filesystem/FileSystemAddMenu.vue
+@@ -165,9 +165,9 @@ export default class FileSystemAddMenu extends Mixins(StateMixin, BrowserMixin)
+     this.uploadFile.click()
+   }
+ 
+-  async fileChanged (event: Event) {
++  fileChanged (event: Event) {
+     if (event.target instanceof HTMLInputElement) {
+-      const files = await getFilesWithPathFromHTMLInputElement(event.target)
++      const files = getFilesWithPathFromHTMLInputElement(event.target)
+ 
+       if (files) {
+         this.$emit('upload', files, this.andPrint)
+diff --git a/src/util/__tests__/file-system-entry.spec.ts b/src/util/__tests__/file-system-entry.spec.ts
+new file mode 100644
+index 0000000..7ac8068
+--- /dev/null
++++ b/src/util/__tests__/file-system-entry.spec.ts
+@@ -0,0 +1,69 @@
++/**
++ * @vitest-environment jsdom
++ */
++import { getFilesWithPathFromHTMLInputElement } from '../file-system-entry'
++
++const createFile = (name: string, webkitRelativePath = '') => {
++  const file = new File(['G28'], name)
++
++  Object.defineProperty(file, 'webkitRelativePath', { value: webkitRelativePath })
++
++  return file
++}
++
++const createInput = (files: File[], staleFile?: File) => {
++  const input = document.createElement('input')
++
++  input.type = 'file'
++
++  const webkitEntries = staleFile
++    ? [
++        {
++          isFile: true,
++          isDirectory: false,
++          name: staleFile.name,
++          file: (resolve: FileCallback) => resolve(staleFile)
++        }
++      ]
++    : []
++
++  Object.defineProperties(input, {
++    files: { value: files },
++    webkitEntries: { value: webkitEntries }
++  })
++
++  return input
++}
++
++describe('getFilesWithPathFromHTMLInputElement', () => {
++  it('Returns the selected files', () => {
++    const a = createFile('a.gcode')
++    const b = createFile('b.gcode')
++
++    expect(getFilesWithPathFromHTMLInputElement(createInput([a, b]))).toEqual([
++      { file: a, path: '' },
++      { file: b, path: '' }
++    ])
++  })
++
++  it('Ignores stale webkitEntries from a previous selection', () => {
++    const previous = createFile('a.gcode')
++    const current = createFile('b.gcode')
++
++    const files = getFilesWithPathFromHTMLInputElement(createInput([current], previous))
++
++    expect(files?.map(({ file }) => file.name)).toEqual(['b.gcode'])
++  })
++
++  it('Keeps the path of files from a selected folder', () => {
++    const file = createFile('a.gcode', 'folder/sub/a.gcode')
++
++    expect(getFilesWithPathFromHTMLInputElement(createInput([file]))).toEqual([
++      { file, path: 'folder/sub' }
++    ])
++  })
++
++  it('Returns undefined when nothing is selected', () => {
++    expect(getFilesWithPathFromHTMLInputElement(createInput([]))).toBeUndefined()
++  })
++})
+diff --git a/src/util/file-system-entry.ts b/src/util/file-system-entry.ts
+index 1101dbb..25de19a 100644
+--- a/src/util/file-system-entry.ts
++++ b/src/util/file-system-entry.ts
+@@ -47,10 +47,10 @@ export const getFilesFromDataTransfer = async (dataTransfer: DataTransfer) => {
+   }
+ }
+ 
+-export const getFilesWithPathFromHTMLInputElement = async (input: HTMLInputElement) => {
+-  if (input.webkitEntries.length) {
+-    return await getFilesFromFileSystemEntries(input.webkitEntries)
+-  } else if (input.files?.length) {
++// Do not use `input.webkitEntries` here: Safari keeps returning the first selection
++// until the page is reloaded, even after the input value is reset.
++export const getFilesWithPathFromHTMLInputElement = (input: HTMLInputElement) => {
++  if (input.files?.length) {
+     return convertFilesToFilesWithPath(input.files)
+   }
+ }
+-- 
+2.43.0
+
