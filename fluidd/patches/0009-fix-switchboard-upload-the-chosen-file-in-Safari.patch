@@ -1,0 +1,152 @@
+From 795e6228c1dc315de9e036fd8145ddf4770481d2 Mon Sep 17 00:00:00 2001
+From: Mauricio Pessoa <mauricio.ufma@gmail.com>
+Date: Tue, 29 Dec 2026 22:36:20 +0100
+Subject: [PATCH] fix(switchboard): upload the chosen files and folders in
+ Safari
+
+Safari keeps returning the first selection in input.webkitEntries until the page is reloaded, so every later upload from the + menu sent the first file again. The upload now reads input.files, which is always right. Safari also refuses a folder while the input has an accept list, so the list is now set for files only. Same fix as fluidd-core/fluidd#2155, merged upstream: drop this patch once the pinned Fluidd has it.
+---
+ .../widgets/filesystem/FileSystemAddMenu.vue  | 13 +---
+ src/util/__tests__/file-system-entry.spec.ts  | 69 +++++++++++++++++++
+ src/util/file-system-entry.ts                 |  6 +-
+ 3 files changed, 74 insertions(+), 14 deletions(-)
+ create mode 100644 src/util/__tests__/file-system-entry.spec.ts
+
+diff --git a/src/components/widgets/filesystem/FileSystemAddMenu.vue b/src/components/widgets/filesystem/FileSystemAddMenu.vue
+index f984aab..d34fa29 100644
+--- a/src/components/widgets/filesystem/FileSystemAddMenu.vue
++++ b/src/components/widgets/filesystem/FileSystemAddMenu.vue
+@@ -111,9 +111,7 @@
+     <input
+       ref="uploadFile"
+       type="file"
+-      :accept="accepts"
+       style="display: none"
+-      multiple
+       @change="fileChanged"
+     >
+   </v-menu>
+@@ -144,12 +142,6 @@ export default class FileSystemAddMenu extends Mixins(StateMixin, BrowserMixin)
+     return this.$typedGetters['files/getRootProperties'](this.root)
+   }
+ 
+-  get accepts () {
+-    return this.isIOS
+-      ? undefined
+-      : this.rootProperties.accepts.join(',')
+-  }
+-
+   get printerReady () {
+     return (
+       !this.printerPrinting &&
+@@ -162,12 +154,13 @@ export default class FileSystemAddMenu extends Mixins(StateMixin, BrowserMixin)
+     this.andPrint = startPrint
+     this.uploadFile.multiple = !startPrint // Can't start print with multiple files
+     this.uploadFile.webkitdirectory = folder
++    this.uploadFile.accept = folder || this.isIOS ? '' : this.rootProperties.accepts.join(',')
+     this.uploadFile.click()
+   }
+ 
+-  async fileChanged (event: Event) {
++  fileChanged (event: Event) {
+     if (event.target instanceof HTMLInputElement) {
+-      const files = await getFilesWithPathFromHTMLInputElement(event.target)
++      const files = getFilesWithPathFromHTMLInputElement(event.target)
+ 
+       if (files) {
+         this.$emit('upload', files, this.andPrint)
+diff --git a/src/util/__tests__/file-system-entry.spec.ts b/src/util/__tests__/file-system-entry.spec.ts
+new file mode 100644
+index 0000000..7ac8068
+--- /dev/null
++++ b/src/util/__tests__/file-system-entry.spec.ts
+@@ -0,0 +1,69 @@
++/**
++ * @vitest-environment jsdom
++ */
++import { getFilesWithPathFromHTMLInputElement } from '../file-system-entry'
++
++const createFile = (name: string, webkitRelativePath = '') => {
++  const file = new File(['G28'], name)
++
++  Object.defineProperty(file, 'webkitRelativePath', { value: webkitRelativePath })
++
++  return file
++}
++
++const createInput = (files: File[], staleFile?: File) => {
++  const input = document.createElement('input')
++
++  input.type = 'file'
++
++  const webkitEntries = staleFile
++    ? [
++        {
++          isFile: true,
++          isDirectory: false,
++          name: staleFile.name,
++          file: (resolve: FileCallback) => resolve(staleFile)
++        }
++      ]
++    : []
++
++  Object.defineProperties(input, {
++    files: { value: files },
++    webkitEntries: { value: webkitEntries }
++  })
++
++  return input
++}
++
++describe('getFilesWithPathFromHTMLInputElement', () => {
++  it('Returns the selected files', () => {
++    const a = createFile('a.gcode')
++    const b = createFile('b.gcode')
++
++    expect(getFilesWithPathFromHTMLInputElement(createInput([a, b]))).toEqual([
++      { file: a, path: '' },
++      { file: b, path: '' }
++    ])
++  })
++
++  it('Ignores stale webkitEntries from a previous selection', () => {
++    const previous = createFile('a.gcode')
++    const current = createFile('b.gcode')
++
++    const files = getFilesWithPathFromHTMLInputElement(createInput([current], previous))
++
++    expect(files?.map(({ file }) => file.name)).toEqual(['b.gcode'])
++  })
++
++  it('Keeps the path of files from a selected folder', () => {
++    const file = createFile('a.gcode', 'folder/sub/a.gcode')
++
++    expect(getFilesWithPathFromHTMLInputElement(createInput([file]))).toEqual([
++      { file, path: 'folder/sub' }
++    ])
++  })
++
++  it('Returns undefined when nothing is selected', () => {
++    expect(getFilesWithPathFromHTMLInputElement(createInput([]))).toBeUndefined()
++  })
++})
+diff --git a/src/util/file-system-entry.ts b/src/util/file-system-entry.ts
+index 1101dbb..0632afe 100644
+--- a/src/util/file-system-entry.ts
++++ b/src/util/file-system-entry.ts
+@@ -47,10 +47,8 @@ export const getFilesFromDataTransfer = async (dataTransfer: DataTransfer) => {
+   }
+ }
+ 
+-export const getFilesWithPathFromHTMLInputElement = async (input: HTMLInputElement) => {
+-  if (input.webkitEntries.length) {
+-    return await getFilesFromFileSystemEntries(input.webkitEntries)
+-  } else if (input.files?.length) {
++export const getFilesWithPathFromHTMLInputElement = (input: HTMLInputElement) => {
++  if (input.files?.length) {
+     return convertFilesToFilesWithPath(input.files)
+   }
+ }
+-- 
+2.43.0
+
